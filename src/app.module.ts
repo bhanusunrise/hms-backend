@@ -6,6 +6,10 @@ import { AppService } from './app.service';
 import { SupabaseModule } from './supabase/supabase.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { UnitsModule } from './units/units.module';
+import { ItemsModule } from './items/items.module';
+import { SuppliersModule } from './suppliers/suppliers.module';
+import { SupplierOrdersModule } from './supplier_orders/supplier_orders.module';
 
 @Module({
   imports: [
@@ -15,6 +19,10 @@ import { UsersModule } from './users/users.module';
     SupabaseModule,
     AuthModule,
     UsersModule,
+    UnitsModule,
+    ItemsModule,
+    SuppliersModule,
+    SupplierOrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

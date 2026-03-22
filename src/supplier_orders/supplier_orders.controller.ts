@@ -1,0 +1,36 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Query,
+  Param,
+  Delete,
+} from '@nestjs/common';
+import { SupplierOrdersService } from './supplier_orders.service';
+import { CreateSupplierOrderDto } from './dto/create-supplier-order.dto';
+
+@Controller('supplier-orders')
+export class SupplierOrdersController {
+  constructor(private service: SupplierOrdersService) {}
+
+  @Post()
+  create(@Body() dto: CreateSupplierOrderDto) {
+  return this.service.createSupplierOrder(dto);
+}
+
+  @Get()
+  fetch(@Query() query: any) {
+    return this.service.fetchSupplierOrders(query);
+  }
+
+  @Get(':id')
+  getOne(@Param('id') id: string) {
+    return this.service.getSupplierOrderById(Number(id));
+  }
+
+  @Delete(':id')
+  delete(@Param('id') id: string) {
+    return this.service.deleteSupplierOrder(Number(id));
+  }
+}

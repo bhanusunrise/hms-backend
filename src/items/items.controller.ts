@@ -1,0 +1,41 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Query,
+  Param,
+  Put,
+  Delete,
+} from '@nestjs/common';
+import { ItemsService } from './items.service';
+
+@Controller('items')
+export class ItemsController {
+  constructor(private itemsService: ItemsService) {}
+
+  @Post()
+  create(@Body() body: any) {
+    return this.itemsService.createItem(body);
+  }
+
+  @Get()
+  fetch(@Query() query: any) {
+    return this.itemsService.fetchItems(query);
+  }
+
+  @Get(':id')
+  getOne(@Param('id') id: string) {
+    return this.itemsService.getItemById(Number(id));
+  }
+
+  @Put(':id')
+  update(@Param('id') id: string, @Body() body: any) {
+    return this.itemsService.updateItem(Number(id), body);
+  }
+
+  @Delete()
+  delete(@Body() body: any) {
+    return this.itemsService.deleteItem(body);
+  }
+}
