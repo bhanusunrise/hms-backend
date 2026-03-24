@@ -14,6 +14,7 @@ import { LocationsModule } from './locations/locations.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { StockBatchesModule } from './stock-batches/stock-batches.module';
 import { BillingModule } from './billing/billing.module';
+import { ReturnsModule } from './returns/returns.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { BillingModule } from './billing/billing.module';
     InventoryModule,
     StockBatchesModule,
     BillingModule,
+    ReturnsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
