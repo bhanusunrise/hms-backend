@@ -10,6 +10,10 @@ import { UnitsModule } from './units/units.module';
 import { ItemsModule } from './items/items.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { SupplierOrdersModule } from './supplier_orders/supplier_orders.module';
+import { LocationsModule } from './locations/locations.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { StockBatchesModule } from './stock-batches/stock-batches.module';
+import { BillingModule } from './billing/billing.module';
 
 @Module({
   imports: [
@@ -23,6 +27,10 @@ import { SupplierOrdersModule } from './supplier_orders/supplier_orders.module';
     ItemsModule,
     SuppliersModule,
     SupplierOrdersModule,
+    LocationsModule,
+    InventoryModule,
+    StockBatchesModule,
+    BillingModule,
   ],
   controllers: [AppController],
   providers: [AppService],
