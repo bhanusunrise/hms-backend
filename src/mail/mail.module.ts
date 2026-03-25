@@ -1,22 +1,38 @@
 import { Global, Module } from '@nestjs/common';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { MailService } from './mail.service';
+import { ConfigService } from '@nestjs/config';
 
-@Global() // ✅ ADD THIS
+@Global()
 @Module({
   imports: [
-    MailerModule.forRoot({
-      transport: {
-        host: 'smtp.gmail.com',
-        port: 587,
-        secure: false,
-        auth: {
-          user: process.env.GMAIL,
-          pass: process.env.GOOGLE_APP_PASSWORD,
-        },
-      },
-      defaults: {
-        from: '"No Reply" <' + process.env.GMAIL + '>',
+    MailerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        // 🔥 DEBUG HERE (correct place)
+        console.log("📧 MAIL DEBUG --------------------");
+        console.log("GMAIL:", config.get('GMAIL') || "❌ MISSING");
+        console.log(
+          "APP PASSWORD:",
+          config.get('GOOGLE_APP_PASSWORD') ? "✅ LOADED" : "❌ MISSING"
+        );
+        console.log("EMAIL_PORT:", config.get('EMAIL_PORT') || "❌ MISSING");
+        console.log("----------------------------------");
+
+        return {
+          transport: {
+            host: 'smtp.gmail.com',
+            port: Number(config.get('EMAIL_PORT')) || 587,
+            secure: false,
+            auth: {
+              user: config.get('GMAIL'),
+              pass: config.get('GOOGLE_APP_PASSWORD'),
+            },
+          },
+          defaults: {
+            from: `"No Reply" <${config.get('GMAIL')}>`,
+          },
+        };
       },
     }),
   ],

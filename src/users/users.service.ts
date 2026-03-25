@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { MailService } from '../mail/mail.service';
 import { generatePassword } from '../common/utils/password.generator';
+import { generateOtp } from '../common/utils/otp.generator';
 
 @Injectable()
 export class UsersService {
@@ -12,10 +13,7 @@ export class UsersService {
 
   // 🔹 CREATE USER
   async createUser(dto: any) {
-    // ✅ Generate password
     const plainPassword = generatePassword();
-
-    // ✅ Hash password
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
     const { data, error } = await this.supabase
@@ -29,7 +27,6 @@ export class UsersService {
 
     if (error) throw new Error(error.message);
 
-    // ✅ Send password email
     await this.mailService.sendPasswordEmail(
       dto.email,
       dto.name,
@@ -39,18 +36,192 @@ export class UsersService {
     return data;
   }
 
-  // 🔹 GET ALL USERS
+  // 🔥 LOGIN (EMAIL + PASSWORD → SEND OTP)
+  async login(email: string, password: string) {
+    const { data: user, error } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single();
+
+    if (error || !user) {
+      throw new Error('Invalid email or password');
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+
+    if (!isMatch) {
+      throw new Error('Invalid email or password');
+    }
+
+    // 🔥 invalidate old OTPs
+    await this.supabase
+      .from('user_otps')
+      .update({ is_used: true })
+      .eq('user_id', user.id);
+
+    const otp = generateOtp();
+    const hashedOtp = await bcrypt.hash(otp, 10);
+
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+    await this.supabase.from('user_otps').insert({
+      user_id: user.id,
+      otp: hashedOtp,
+      expires_at: expiresAt.toISOString(),
+    });
+
+    await this.mailService.sendOtpEmail(user.email, otp);
+
+    return { message: 'OTP sent for login' };
+  }
+
+  // 🔥 VERIFY LOGIN OTP
+  async verifyLoginOtp(email: string, otp: string) {
+    const { data: user } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single();
+
+    if (!user) throw new Error('User not found');
+
+    const { data: otpRecord } = await this.supabase
+      .from('user_otps')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('is_used', false)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+
+    if (!otpRecord) throw new Error('OTP not found');
+
+    if (new Date() > new Date(otpRecord.expires_at)) {
+      throw new Error('OTP expired');
+    }
+
+    const isMatch = await bcrypt.compare(otp, otpRecord.otp);
+
+    if (!isMatch) throw new Error('Invalid OTP');
+
+    await this.supabase
+      .from('user_otps')
+      .update({ is_used: true })
+      .eq('id', otpRecord.id);
+
+    // 🔥 LOGIN SUCCESS (no token yet)
+    return {
+      message: 'Login successful',
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  }
+
+  // 🔹 REQUEST OTP (password reset)
+  async requestPasswordReset(email: string) {
+    const { data: user, error } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single();
+
+    if (error || !user) {
+      throw new Error('User not found');
+    }
+
+    await this.supabase
+      .from('user_otps')
+      .update({ is_used: true })
+      .eq('user_id', user.id);
+
+    const otp = generateOtp();
+    const hashedOtp = await bcrypt.hash(otp, 10);
+
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+    await this.supabase.from('user_otps').insert({
+      user_id: user.id,
+      otp: hashedOtp,
+      expires_at: expiresAt.toISOString(),
+    });
+
+    await this.mailService.sendOtpEmail(user.email, otp);
+
+    return { message: 'OTP sent to email' };
+  }
+
+  // 🔹 VERIFY OTP (password reset)
+  async verifyOtp(email: string, otp: string) {
+    const { data: user } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single();
+
+    if (!user) throw new Error('User not found');
+
+    const { data: otpRecord } = await this.supabase
+      .from('user_otps')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('is_used', false)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+
+    if (!otpRecord) throw new Error('OTP not found');
+
+    if (new Date() > new Date(otpRecord.expires_at)) {
+      throw new Error('OTP expired');
+    }
+
+    const isMatch = await bcrypt.compare(otp, otpRecord.otp);
+
+    if (!isMatch) throw new Error('Invalid OTP');
+
+    await this.supabase
+      .from('user_otps')
+      .update({ is_used: true })
+      .eq('id', otpRecord.id);
+
+    return { message: 'OTP verified' };
+  }
+
+  // 🔹 RESET PASSWORD
+  async resetPassword(email: string, newPassword: string) {
+    const { data: user } = await this.supabase
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single();
+
+    if (!user) throw new Error('User not found');
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await this.supabase
+      .from('users')
+      .update({ password: hashedPassword })
+      .eq('id', user.id);
+
+    return { message: 'Password reset successful' };
+  }
+
+  // 🔹 GET USERS
   async getUsers() {
     const { data, error } = await this.supabase
       .from('users')
       .select('id, name, email, role, created_at');
 
     if (error) throw new Error(error.message);
-
     return data;
   }
 
-  // 🔹 GET SINGLE USER
   async getUserById(id: number) {
     const { data, error } = await this.supabase
       .from('users')
@@ -59,11 +230,9 @@ export class UsersService {
       .single();
 
     if (error) throw new Error(error.message);
-
     return data;
   }
 
-  // 🔹 UPDATE USER
   async updateUser(id: number, dto: any) {
     let updatedData = { ...dto };
 
@@ -78,11 +247,9 @@ export class UsersService {
       .select();
 
     if (error) throw new Error(error.message);
-
     return data;
   }
 
-  // 🔹 DELETE USER
   async deleteUser(id: number) {
     const { error } = await this.supabase
       .from('users')
