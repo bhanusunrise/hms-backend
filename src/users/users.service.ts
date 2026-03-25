@@ -1,15 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { MailService } from '../mail/mail.service';
+import { generatePassword } from '../common/utils/password.generator';
 
 @Injectable()
 export class UsersService {
   constructor(
     @Inject('SUPABASE_CLIENT') private supabase: any,
+    private readonly mailService: MailService,
   ) {}
 
   // 🔹 CREATE USER
   async createUser(dto: any) {
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    // ✅ Generate password
+    const plainPassword = generatePassword();
+
+    // ✅ Hash password
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
     const { data, error } = await this.supabase
       .from('users')
@@ -17,9 +24,17 @@ export class UsersService {
         ...dto,
         password: hashedPassword,
       })
-      .select();
+      .select()
+      .single();
 
     if (error) throw new Error(error.message);
+
+    // ✅ Send password email
+    await this.mailService.sendPasswordEmail(
+      dto.email,
+      dto.name,
+      plainPassword,
+    );
 
     return data;
   }
@@ -28,7 +43,7 @@ export class UsersService {
   async getUsers() {
     const { data, error } = await this.supabase
       .from('users')
-      .select('id, name, email, role, created_at'); // ❗ exclude password
+      .select('id, name, email, role, created_at');
 
     if (error) throw new Error(error.message);
 
@@ -52,7 +67,6 @@ export class UsersService {
   async updateUser(id: number, dto: any) {
     let updatedData = { ...dto };
 
-    // Encrypt password if updating
     if (dto.password) {
       updatedData.password = await bcrypt.hash(dto.password, 10);
     }
