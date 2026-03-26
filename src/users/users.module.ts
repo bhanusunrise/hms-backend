@@ -2,12 +2,14 @@ import { Module } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 import { SupabaseModule } from '../supabase/supabase.module';
-import { MailModule } from '../mail/mail.module'; // ✅ ADD THIS
+import { MailModule } from '../mail/mail.module';
+import { StorageModule } from '../storage/storage.module';
 
 @Module({
   imports: [
-    SupabaseModule, // (optional if global, but safe)
-    MailModule,     // ✅ REQUIRED
+    SupabaseModule,
+    MailModule,
+    StorageModule, // ✅ ADD
   ],
   providers: [UsersService],
   controllers: [UsersController],

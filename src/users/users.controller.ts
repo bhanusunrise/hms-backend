@@ -6,7 +6,10 @@ import {
   Param,
   Put,
   Delete,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
 
 @Controller('users')
@@ -49,6 +52,28 @@ export class UsersController {
       body.email,
       body.newPassword,
     );
+  }
+
+  // 🔥 UPLOAD PROFILE PICTURE
+  @Post(':id/upload-profile-picture')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 5 * 1024 * 1024, // 5MB
+      },
+      fileFilter: (req, file, cb) => {
+        if (!file.mimetype.startsWith('image/')) {
+          return cb(new Error('Only image files are allowed'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  uploadProfilePicture(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.usersService.uploadProfilePicture(Number(id), file);
   }
 
   @Get()

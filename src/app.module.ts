@@ -16,6 +16,7 @@ import { StockBatchesModule } from './stock-batches/stock-batches.module';
 import { BillingModule } from './billing/billing.module';
 import { ReturnsModule } from './returns/returns.module';
 import { MailModule } from './mail/mail.module';
+import { StorageModule } from './storage/storage.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { MailModule } from './mail/mail.module';
     BillingModule,
     ReturnsModule,
     MailModule,
+    StorageModule,
   ],
   controllers: [AppController],
   providers: [AppService],

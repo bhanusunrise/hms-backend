@@ -3,13 +3,40 @@ import * as bcrypt from 'bcrypt';
 import { MailService } from '../mail/mail.service';
 import { generatePassword } from '../common/utils/password.generator';
 import { generateOtp } from '../common/utils/otp.generator';
+import { StorageService } from '../storage/storage.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     @Inject('SUPABASE_CLIENT') private supabase: any,
     private readonly mailService: MailService,
+    private readonly storageService: StorageService,
   ) {}
+
+    // 🔥 UPLOAD PROFILE PICTURE
+  async uploadProfilePicture(userId: number, file: Express.Multer.File) {
+    const filePath = await this.storageService.uploadFile(
+      'profile_pictures',
+      file,
+    );
+
+    await this.supabase
+      .from('users')
+      .update({ profile_picture: filePath })
+      .eq('id', userId);
+
+    const url = this.storageService.getPublicUrl(
+      'profile_pictures',
+      filePath,
+    );
+
+    return {
+      message: 'Profile picture uploaded',
+      path: filePath,
+      url,
+    };
+  }
+
 
   // 🔹 CREATE USER
   async createUser(dto: any) {
@@ -212,25 +239,43 @@ export class UsersService {
     return { message: 'Password reset successful' };
   }
 
-  // 🔹 GET USERS
+    // 🔹 GET USERS (WITH IMAGE URL)
   async getUsers() {
     const { data, error } = await this.supabase
       .from('users')
-      .select('id, name, email, role, created_at');
+      .select('id, name, email, role, created_at, profile_picture');
 
     if (error) throw new Error(error.message);
-    return data;
+
+    return data.map((user: any) => ({
+      ...user,
+      profile_picture_url: user.profile_picture
+        ? this.storageService.getPublicUrl(
+            'profile_pictures',
+            user.profile_picture,
+          )
+        : null,
+    }));
   }
 
-  async getUserById(id: number) {
+    async getUserById(id: number) {
     const { data, error } = await this.supabase
       .from('users')
-      .select('id, name, email, role, created_at')
+      .select('id, name, email, role, created_at, profile_picture')
       .eq('id', id)
       .single();
 
     if (error) throw new Error(error.message);
-    return data;
+
+    return {
+      ...data,
+      profile_picture_url: data.profile_picture
+        ? this.storageService.getPublicUrl(
+            'profile_pictures',
+            data.profile_picture,
+          )
+        : null,
+    };
   }
 
   async updateUser(id: number, dto: any) {
