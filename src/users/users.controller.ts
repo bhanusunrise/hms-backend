@@ -16,8 +16,10 @@ import { UsersService } from './users.service';
 import { AuthService } from '../auth/auth.service'; // ✅ IMPORT
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 import { Public } from 'src/auth/decorators/public.decorator';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { Roles } from 'src/auth/decorators/roles.decorator';
 
-@UseGuards(JwtGuard)
+@UseGuards(JwtGuard, RolesGuard)
 @Controller('users')
 export class UsersController {
   constructor(
@@ -25,6 +27,7 @@ export class UsersController {
     private authService: AuthService, // ✅ INJECT
   ) {}
 
+  @Roles('admin')
   @Post()
   create(@Body() body: any) {
     return this.usersService.createUser(body);
@@ -109,21 +112,25 @@ async verifyLoginOtp(
     return this.usersService.uploadProfilePicture(Number(id), file);
   }
 
+  @Roles('admin')
   @Get()
   findAll() {
     return this.usersService.getUsers();
   }
+
 
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.usersService.getUserById(Number(id));
   }
 
+
   @Put(':id')
   update(@Param('id') id: string, @Body() body: any) {
     return this.usersService.updateUser(Number(id), body);
   }
 
+  @Roles('admin')
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.usersService.deleteUser(Number(id));
