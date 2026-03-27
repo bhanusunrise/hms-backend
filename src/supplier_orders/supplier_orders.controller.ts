@@ -6,10 +6,13 @@ import {
   Query,
   Param,
   Delete,
+  UseGuards,
 } from '@nestjs/common';
 import { SupplierOrdersService } from './supplier_orders.service';
 import { CreateSupplierOrderDto } from './dto/create-supplier-order.dto';
+import { JwtGuard } from 'src/auth/guards/jwt.guard';
 
+@UseGuards(JwtGuard)
 @Controller('supplier-orders')
 export class SupplierOrdersController {
   constructor(private service: SupplierOrdersService) {}

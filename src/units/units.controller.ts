@@ -7,9 +7,12 @@ import {
   Param,
   Put,
   Delete,
+  UseGuards,
 } from '@nestjs/common';
 import { UnitsService } from './units.service';
+import { JwtGuard } from 'src/auth/guards/jwt.guard';
 
+@UseGuards(JwtGuard)
 @Controller('units')
 export class UnitsController {
   constructor(private unitsService: UnitsService) {}

@@ -8,13 +8,22 @@ import {
   Delete,
   UseInterceptors,
   UploadedFile,
+  Res,
+  UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
+import { AuthService } from '../auth/auth.service'; // ✅ IMPORT
+import { JwtGuard } from 'src/auth/guards/jwt.guard';
+import { Public } from 'src/auth/decorators/public.decorator';
 
+@UseGuards(JwtGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private usersService: UsersService) {}
+  constructor(
+    private usersService: UsersService,
+    private authService: AuthService, // ✅ INJECT
+  ) {}
 
   @Post()
   create(@Body() body: any) {
@@ -22,28 +31,52 @@ export class UsersController {
   }
 
   // 🔥 LOGIN (STEP 1)
+  @Public()
   @Post('login')
   login(@Body() body: { email: string; password: string }) {
     return this.usersService.login(body.email, body.password);
   }
 
-  // 🔥 VERIFY LOGIN OTP (STEP 2)
+  @Public()
   @Post('verify-login-otp')
-  verifyLoginOtp(@Body() body: { email: string; otp: string }) {
-    return this.usersService.verifyLoginOtp(body.email, body.otp);
-  }
+async verifyLoginOtp(
+  @Body() body: { email: string; otp: string },
+  @Res() res: any,
+) {
+  const result = await this.usersService.verifyLoginOtp(
+    body.email,
+    body.otp,
+  );
+
+  // 🍪 set cookie
+  res.cookie('refreshToken', result.refreshToken, {
+    httpOnly: true,
+    secure: false,
+    sameSite: 'lax',
+    path: '/auth/refresh',
+  });
+
+  return res.json({
+    message: result.message,
+    accessToken: result.accessToken,
+    user: result.user,
+  });
+}
 
   // 🔹 PASSWORD RESET FLOW
+  @Public()
   @Post('request-password-reset')
   requestReset(@Body() body: { email: string }) {
     return this.usersService.requestPasswordReset(body.email);
   }
 
+  @Public()
   @Post('verify-otp')
   verifyOtp(@Body() body: { email: string; otp: string }) {
     return this.usersService.verifyOtp(body.email, body.otp);
   }
 
+  @Public()
   @Post('reset-password')
   resetPassword(
     @Body() body: { email: string; newPassword: string },
@@ -59,7 +92,7 @@ export class UsersController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
-        fileSize: 5 * 1024 * 1024, // 5MB
+        fileSize: 5 * 1024 * 1024,
       },
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.startsWith('image/')) {

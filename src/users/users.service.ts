@@ -4,9 +4,11 @@ import { MailService } from '../mail/mail.service';
 import { generatePassword } from '../common/utils/password.generator';
 import { generateOtp } from '../common/utils/otp.generator';
 import { StorageService } from '../storage/storage.service';
+import { BadRequestException } from '@nestjs/common';
 
 @Injectable()
 export class UsersService {
+  [x: string]: any;
   constructor(
     @Inject('SUPABASE_CLIENT') private supabase: any,
     private readonly mailService: MailService,
@@ -38,30 +40,64 @@ export class UsersService {
   }
 
 
-  // 🔹 CREATE USER
-  async createUser(dto: any) {
-    const plainPassword = generatePassword();
-    const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
-    const { data, error } = await this.supabase
-      .from('users')
-      .insert({
-        ...dto,
-        password: hashedPassword,
-      })
-      .select()
-      .single();
 
-    if (error) throw new Error(error.message);
+async createUser(dto: any) {
+  // 🔹 1. Check if email already exists
+  const { data: existingUser, error: checkError } = await this.supabase
+    .from('users')
+    .select('id')
+    .eq('email', dto.email)
+    .maybeSingle();
 
-    await this.mailService.sendPasswordEmail(
-      dto.email,
-      dto.name,
-      plainPassword,
-    );
+  if (checkError) throw new Error(checkError.message);
 
-    return data;
+  if (existingUser) {
+    throw new BadRequestException('Email already exists');
   }
+
+  // 🔹 2. Check total users
+  const { count, error: countError } = await this.supabase
+    .from('users')
+    .select('*', { count: 'exact', head: true });
+
+  if (countError) throw new Error(countError.message);
+
+  // 🔥 3. Force first user to be admin
+  const role = count === 0 ? 'admin' : dto.role;
+
+  // 🔹 4. Generate password
+  const plainPassword = generatePassword();
+  const hashedPassword = await bcrypt.hash(plainPassword, 10);
+
+  // 🔹 5. Insert user
+  const { data, error } = await this.supabase
+    .from('users')
+    .insert({
+      ...dto,
+      role,
+      password: hashedPassword,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    // 🔥 Handle DB-level unique constraint (backup safety)
+    if (error.message.includes('duplicate key')) {
+      throw new BadRequestException('Email already exists');
+    }
+    throw new Error(error.message);
+  }
+
+  // 🔹 6. Send email
+  await this.mailService.sendPasswordEmail(
+    dto.email,
+    dto.name,
+    plainPassword,
+  );
+
+  return data;
+}
 
   // 🔥 LOGIN (EMAIL + PASSWORD → SEND OTP)
   async login(email: string, password: string) {
@@ -103,51 +139,58 @@ export class UsersService {
     return { message: 'OTP sent for login' };
   }
 
-  // 🔥 VERIFY LOGIN OTP
-  async verifyLoginOtp(email: string, otp: string) {
-    const { data: user } = await this.supabase
-      .from('users')
-      .select('*')
-      .eq('email', email)
-      .single();
+  /// 🔥 VERIFY LOGIN OTP
+async verifyLoginOtp(email: string, otp: string) {
+  const { data: user } = await this.supabase
+    .from('users')
+    .select('*')
+    .eq('email', email)
+    .single();
 
-    if (!user) throw new Error('User not found');
+  if (!user) throw new Error('User not found');
 
-    const { data: otpRecord } = await this.supabase
-      .from('user_otps')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('is_used', false)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
+  const { data: otpRecord } = await this.supabase
+    .from('user_otps')
+    .select('*')
+    .eq('user_id', user.id)
+    .eq('is_used', false)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
 
-    if (!otpRecord) throw new Error('OTP not found');
+  if (!otpRecord) throw new Error('OTP not found');
 
-    if (new Date() > new Date(otpRecord.expires_at)) {
-      throw new Error('OTP expired');
-    }
-
-    const isMatch = await bcrypt.compare(otp, otpRecord.otp);
-
-    if (!isMatch) throw new Error('Invalid OTP');
-
-    await this.supabase
-      .from('user_otps')
-      .update({ is_used: true })
-      .eq('id', otpRecord.id);
-
-    // 🔥 LOGIN SUCCESS (no token yet)
-    return {
-      message: 'Login successful',
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-    };
+  if (new Date() > new Date(otpRecord.expires_at)) {
+    throw new Error('OTP expired');
   }
+
+  const isMatch = await bcrypt.compare(otp, otpRecord.otp);
+
+  if (!isMatch) throw new Error('Invalid OTP');
+
+  // ✅ Mark OTP as used
+  await this.supabase
+    .from('user_otps')
+    .update({ is_used: true })
+    .eq('id', otpRecord.id);
+
+  // 🔐 Generate tokens
+  const { accessToken, refreshToken } =
+    await this.authService.loginAfterOtp(user);
+
+  // ✅ RETURN EVERYTHING (IMPORTANT)
+  return {
+    message: 'Login successful',
+    accessToken,
+    refreshToken, // 👈 controller needs this for cookie
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    },
+  };
+}
 
   // 🔹 REQUEST OTP (password reset)
   async requestPasswordReset(email: string) {
@@ -296,13 +339,50 @@ export class UsersService {
   }
 
   async deleteUser(id: number) {
-    const { error } = await this.supabase
-      .from('users')
-      .delete()
-      .eq('id', id);
+  // 🔹 1. Get the user to delete
+  const { data: user, error: userError } = await this.supabase
+    .from('users')
+    .select('id, role')
+    .eq('id', id)
+    .single();
 
-    if (error) throw new Error(error.message);
-
-    return { message: 'User deleted successfully' };
+  if (userError || !user) {
+    throw new Error('User not found');
   }
+
+  // 🔹 2. Get total user count
+  const { count: totalUsers, error: countError } = await this.supabase
+    .from('users')
+    .select('*', { count: 'exact', head: true });
+
+  if (countError) throw new Error(countError.message);
+
+  // ❌ RULE 1: Prevent deleting the only user
+  if (totalUsers === 1) {
+    throw new Error('Cannot delete the only user in the system');
+  }
+
+  // 🔹 3. Get total admin count
+  const { count: totalAdmins, error: adminError } = await this.supabase
+    .from('users')
+    .select('*', { count: 'exact', head: true })
+    .eq('role', 'admin');
+
+  if (adminError) throw new Error(adminError.message);
+
+  // ❌ RULE 2: Prevent deleting last admin
+  if (user.role === 'admin' && totalAdmins === 1) {
+    throw new Error('Cannot delete the last admin user');
+  }
+
+  // 🔹 4. Proceed with deletion
+  const { error } = await this.supabase
+    .from('users')
+    .delete()
+    .eq('id', id);
+
+  if (error) throw new Error(error.message);
+
+  return { message: 'User deleted successfully' };
+}
 }

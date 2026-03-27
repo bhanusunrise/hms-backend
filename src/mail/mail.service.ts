@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UseGuards } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { otpTemplate } from './templates/otp.template';
 import { welcomeTemplate } from './templates/welcome.template';
 import { passwordTemplate } from './templates/password.template';
+import { JwtGuard } from 'src/auth/guards/jwt.guard';
 
+@UseGuards(JwtGuard)
 @Injectable()
 export class MailService {
   constructor(private readonly mailerService: MailerService) {}
