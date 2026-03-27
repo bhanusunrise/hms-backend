@@ -5,6 +5,8 @@ import { generatePassword } from '../common/utils/password.generator';
 import { generateOtp } from '../common/utils/otp.generator';
 import { StorageService } from '../storage/storage.service';
 import { BadRequestException } from '@nestjs/common';
+import { AuthService } from '../auth/auth.service'; // ✅ ADD
+
 
 @Injectable()
 export class UsersService {
@@ -13,6 +15,7 @@ export class UsersService {
     @Inject('SUPABASE_CLIENT') private supabase: any,
     private readonly mailService: MailService,
     private readonly storageService: StorageService,
+    private readonly authService: AuthService, // ✅ ADD
   ) {}
 
     // 🔥 UPLOAD PROFILE PICTURE
@@ -339,7 +342,7 @@ async verifyLoginOtp(email: string, otp: string) {
   }
 
   async deleteUser(id: number) {
-  // 🔹 1. Get the user to delete
+  // 🔹 1. Get the user
   const { data: user, error: userError } = await this.supabase
     .from('users')
     .select('id, role')
@@ -350,19 +353,18 @@ async verifyLoginOtp(email: string, otp: string) {
     throw new Error('User not found');
   }
 
-  // 🔹 2. Get total user count
+  // 🔹 2. Count users
   const { count: totalUsers, error: countError } = await this.supabase
     .from('users')
     .select('*', { count: 'exact', head: true });
 
   if (countError) throw new Error(countError.message);
 
-  // ❌ RULE 1: Prevent deleting the only user
   if (totalUsers === 1) {
     throw new Error('Cannot delete the only user in the system');
   }
 
-  // 🔹 3. Get total admin count
+  // 🔹 3. Count admins
   const { count: totalAdmins, error: adminError } = await this.supabase
     .from('users')
     .select('*', { count: 'exact', head: true })
@@ -370,12 +372,27 @@ async verifyLoginOtp(email: string, otp: string) {
 
   if (adminError) throw new Error(adminError.message);
 
-  // ❌ RULE 2: Prevent deleting last admin
   if (user.role === 'admin' && totalAdmins === 1) {
     throw new Error('Cannot delete the last admin user');
   }
 
-  // 🔹 4. Proceed with deletion
+  // 🔥 4. DELETE DEPENDENCIES FIRST (FIX)
+  const { error: tokenError } = await this.supabase
+    .from('auth_refresh_tokens')
+    .delete()
+    .eq('user_id', id);
+
+  if (tokenError) throw new Error(tokenError.message);
+
+  // 🔥 (Optional safety — even though OTP already has cascade)
+  const { error: otpError } = await this.supabase
+    .from('user_otps')
+    .delete()
+    .eq('user_id', id);
+
+  if (otpError) throw new Error(otpError.message);
+
+  // 🔹 5. Delete user
   const { error } = await this.supabase
     .from('users')
     .delete()
