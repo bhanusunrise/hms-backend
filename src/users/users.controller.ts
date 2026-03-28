@@ -10,6 +10,7 @@ import {
   UploadedFile,
   Res,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
@@ -135,4 +136,13 @@ async verifyLoginOtp(
   remove(@Param('id') id: string) {
     return this.usersService.deleteUser(Number(id));
   }
+
+  @Put('profile')
+updateProfile(
+  @Req() req: any,
+  @Body() body: { name?: string },
+) {
+  console.log(req.user); // ✅ DEBUG
+  return this.usersService.updateProfile(req.user.id, body);
+}
 }

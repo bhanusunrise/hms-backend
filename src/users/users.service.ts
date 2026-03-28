@@ -402,4 +402,25 @@ async verifyLoginOtp(email: string, otp: string) {
 
   return { message: 'User deleted successfully' };
 }
+
+async updateProfile(userId: number, data: { name?: string }) {
+  // 🔹 Validate
+  if (!data.name) {
+    throw new Error('Name is required');
+  }
+
+  // 🔹 Update user
+  const { data: updatedUser, error } = await this.supabase
+    .from('users')
+    .update({
+      name: data.name,
+    })
+    .eq('id', userId)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  return updatedUser;
+}
 }

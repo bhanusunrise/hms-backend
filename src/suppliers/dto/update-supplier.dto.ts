@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsNumber, IsEmail } from 'class-validator';
+import { IsString, IsOptional, IsEmail } from 'class-validator';
 
 export class UpdateSupplierDto {
   @IsOptional()
@@ -10,8 +10,8 @@ export class UpdateSupplierDto {
   address?: string;
 
   @IsOptional()
-  @IsNumber()
-  contact_no?: number;
+  @IsString() // ⚠️ change from number → string (phones shouldn't be numbers)
+  phone?: string;
 
   @IsOptional()
   @IsEmail()
