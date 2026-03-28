@@ -10,7 +10,6 @@ export class SupplierOrdersService {
   async createSupplierOrder(dto: any) {
     const { supplier_id, ordered_data, expected_date, items } = dto;
 
-    // 1. Create order
     const { data: order, error: orderError } = await this.supabase
       .from('supplier_orders')
       .insert({
@@ -23,7 +22,6 @@ export class SupplierOrdersService {
 
     if (orderError) throw new Error(orderError.message);
 
-    // 2. Insert items
     const orderItems = items.map((item: any) => ({
       supplier_order_id: order.id,
       item_id: item.item_id,
@@ -38,6 +36,47 @@ export class SupplierOrdersService {
     if (itemsError) throw new Error(itemsError.message);
 
     return { message: 'Order created successfully', order_id: order.id };
+  }
+
+  // 🔹 UPDATE ORDER + ITEMS
+  async updateSupplierOrder(id: number, dto: any) {
+    const { supplier_id, ordered_data, expected_date, items } = dto;
+
+    // 1. Update order
+    const { error: orderError } = await this.supabase
+      .from('supplier_orders')
+      .update({
+        supplier_id,
+        ordered_data,
+        expected_date,
+      })
+      .eq('id', id);
+
+    if (orderError) throw new Error(orderError.message);
+
+    // 2. Delete existing items
+    const { error: deleteError } = await this.supabase
+      .from('supplier_order_items')
+      .delete()
+      .eq('supplier_order_id', id);
+
+    if (deleteError) throw new Error(deleteError.message);
+
+    // 3. Insert new items
+    const orderItems = items.map((item: any) => ({
+      supplier_order_id: id,
+      item_id: item.item_id,
+      unit_price: item.unit_price,
+      quantity: item.quantity,
+    }));
+
+    const { error: itemsError } = await this.supabase
+      .from('supplier_order_items')
+      .insert(orderItems);
+
+    if (itemsError) throw new Error(itemsError.message);
+
+    return { message: 'Order updated successfully' };
   }
 
   // 🔹 FETCH ORDERS WITH FULL DETAILS
@@ -130,15 +169,13 @@ export class SupplierOrdersService {
     return data;
   }
 
-  // 🔹 DELETE ORDER (cascade manually)
+  // 🔹 DELETE ORDER
   async deleteSupplierOrder(id: number) {
-    // delete items first
     await this.supabase
       .from('supplier_order_items')
       .delete()
       .eq('supplier_order_id', id);
 
-    // delete order
     const { error } = await this.supabase
       .from('supplier_orders')
       .delete()

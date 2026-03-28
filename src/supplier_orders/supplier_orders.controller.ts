@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Query,
   Param,
@@ -19,8 +20,16 @@ export class SupplierOrdersController {
 
   @Post()
   create(@Body() dto: CreateSupplierOrderDto) {
-  return this.service.createSupplierOrder(dto);
-}
+    return this.service.createSupplierOrder(dto);
+  }
+
+  @Put(':id')
+  update(
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
+    return this.service.updateSupplierOrder(Number(id), dto);
+  }
 
   @Get()
   fetch(@Query() query: any) {
