@@ -63,4 +63,20 @@ export class InventoryService {
     if (updateError) throw new Error(updateError.message);
     return data;
   }
+
+  async findAll() {
+  const { data, error } = await this.supabase
+    .from("inventory")
+    .select(`
+      id,
+      quantity,
+      item_id,
+      location_id,
+      items ( id, name ),
+      locations ( id, name )
+    `);
+
+  if (error) throw new Error(error.message);
+  return data;
+}
 }

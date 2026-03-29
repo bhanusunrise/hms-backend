@@ -1,7 +1,7 @@
 import * as jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'supersecret';
-const JWT_EXPIRES_IN = '30m';
+const JWT_EXPIRES_IN = '3m';
 
 export function generateAccessToken(payload: {
   userId: number;

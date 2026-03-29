@@ -38,4 +38,23 @@ export class AuthController {
 
     return res.json({ message: 'Logged out successfully' });
   }
+
+  @Post('verify-otp')
+async verifyOtp(@Req() req: any, @Res() res: any) {
+  const user = req.user; // however you get user
+
+  const { accessToken, refreshToken } =
+    await this.authService.loginAfterOtp(user);
+
+  // 🔥 SET COOKIE HERE
+  res.cookie('refreshToken', refreshToken, {
+    httpOnly: true,
+    secure: false, // ⚠️ change to true in production (HTTPS)
+    sameSite: 'lax', // or 'none' if different origin
+    path: '/', // important
+  });
+
+  return res.json({ accessToken });
+}
+  
 }

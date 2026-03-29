@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 
@@ -15,5 +15,10 @@ export class InventoryController {
   @Post('reduce')
   reduce(@Body() body: { item_id: number; location_id: number; quantity: number }) {
     return this.service.reduce(body.item_id, body.location_id, body.quantity);
+  }
+
+  @Get()
+    findAll() {
+      return this.service.findAll();
   }
 }
