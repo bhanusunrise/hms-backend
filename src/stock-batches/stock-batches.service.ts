@@ -15,8 +15,7 @@ export class StockBatchesService {
     quantity: number;
     purchase_price: number;
     selling_price: number;
-    reference_type?: string;
-    reference_id?: number;
+    supplier_order_item_id?: number; // ✅ NEW
   }) {
     const {
       item_id,
@@ -24,8 +23,7 @@ export class StockBatchesService {
       quantity,
       purchase_price,
       selling_price,
-      reference_type,
-      reference_id,
+      supplier_order_item_id,
     } = params;
 
     // 1. Insert batch
@@ -38,8 +36,7 @@ export class StockBatchesService {
           quantity_remaining: quantity,
           purchase_price,
           selling_price,
-          reference_type,
-          reference_id,
+          supplier_order_item_id: supplier_order_item_id ?? null, // ✅ safe insert
         },
       ])
       .select()
@@ -48,11 +45,16 @@ export class StockBatchesService {
     if (error) throw new Error(error.message);
 
     // 2. Update inventory
-    await this.supabase.rpc('increment_inventory', {
-      item_id_param: item_id,
-      location_id_param: location_id,
-      qty: quantity,
-    });
+    const { error: rpcError } = await this.supabase.rpc(
+      'increment_inventory',
+      {
+        item_id_param: item_id,
+        location_id_param: location_id,
+        qty: quantity,
+      },
+    );
+
+    if (rpcError) throw new Error(rpcError.message);
 
     return data;
   }
@@ -68,7 +70,7 @@ export class StockBatchesService {
     let remaining = quantity;
     const usedBatches: any[] = [];
 
-    // 1. Get batches in FIFO order
+    // 1. Get batches FIFO
     const { data: batches, error } = await this.supabase
       .from('stock_batches')
       .select('*')
@@ -108,17 +110,22 @@ export class StockBatchesService {
       remaining -= deductQty;
     }
 
-    // 3. Check if enough stock
+    // 3. Not enough stock
     if (remaining > 0) {
       throw new Error('Insufficient stock');
     }
 
     // 4. Update inventory
-    await this.supabase.rpc('decrement_inventory', {
-      item_id_param: item_id,
-      location_id_param: location_id,
-      qty: quantity,
-    });
+    const { error: rpcError } = await this.supabase.rpc(
+      'decrement_inventory',
+      {
+        item_id_param: item_id,
+        location_id_param: location_id,
+        qty: quantity,
+      },
+    );
+
+    if (rpcError) throw new Error(rpcError.message);
 
     return {
       success: true,
@@ -126,18 +133,20 @@ export class StockBatchesService {
     };
   }
 
-  // 📊 GET AVAILABLE STOCK (for UI/cart)
-  async getAvailableBatches(item_id: number, location_id: number) {
-    const { data, error } = await this.supabase
-      .from('stock_batches')
-      .select('*')
-      .eq('item_id', item_id)
-      .eq('location_id', location_id)
-      .gt('quantity_remaining', 0)
-      .order('created_at', { ascending: true });
+  async getAvailableBatches(item_id?: number, location_id?: number) {
+  let query = this.supabase
+    .from('stock_batches')
+    .select('*')
+    .gt('quantity_remaining', 0)
+    .order('created_at', { ascending: true });
 
-    if (error) throw new Error(error.message);
+  if (item_id) query = query.eq('item_id', item_id);
+  if (location_id) query = query.eq('location_id', location_id);
 
-    return data;
-  }
+  const { data, error } = await query;
+
+  if (error) throw new Error(error.message);
+
+  return data;
+}
 }
