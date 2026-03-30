@@ -14,14 +14,31 @@ export class BillingService {
     );
   }
 
+  // ✅ CREATE SALE
   async createSale(dto: CreateSaleDto) {
     let total = 0;
 
-    const itemsWithSubtotal = dto.items.map((item) => {
-      const subtotal = item.quantity * item.unit_price;
+    const saleItems: any[] = [];
+
+    // 🔥 Fetch batch prices dynamically
+    for (const item of dto.items) {
+      const { data: batch, error: batchError } = await this.supabase
+        .from('stock_batches')
+        .select('selling_price')
+        .eq('id', item.stock_batch_id)
+        .single();
+
+      if (batchError || !batch) throw batchError || new Error('Batch not found');
+
+      const subtotal = item.quantity * batch.selling_price;
       total += subtotal;
-      return { ...item, subtotal };
-    });
+
+      saleItems.push({
+        stock_batch_id: item.stock_batch_id,
+        quantity: item.quantity,
+        subtotal,
+      });
+    }
 
     const discount = dto.discount || 0;
     const final_amount = total - discount;
@@ -42,22 +59,18 @@ export class BillingService {
     if (saleError) throw saleError;
 
     // 2. Insert Sale Items
-    const saleItems = itemsWithSubtotal.map((item) => ({
+    const itemsToInsert = saleItems.map((item) => ({
+      ...item,
       sale_id: sale.id,
-      item_id: item.item_id,
-      stock_batch_id: item.stock_batch_id,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      subtotal: item.subtotal,
     }));
 
     const { error: itemsError } = await this.supabase
       .from('sale_items')
-      .insert(saleItems);
+      .insert(itemsToInsert);
 
     if (itemsError) throw itemsError;
 
-    // 3. (Optional but IMPORTANT) Reduce stock
+    // 3. Reduce stock
     for (const item of dto.items) {
       await this.supabase.rpc('decrease_stock_batch', {
         batch_id: item.stock_batch_id,
@@ -67,18 +80,68 @@ export class BillingService {
 
     return {
       sale,
-      items: saleItems,
+      items: itemsToInsert,
     };
   }
 
+  // ✅ GET ALL SALES
   async getSales() {
     const { data, error } = await this.supabase
       .from('sales')
-      .select('*, sale_items(*)')
+      .select(`
+        *,
+        sale_items (
+          id,
+          stock_batch_id,
+          quantity,
+          subtotal,
+          stock_batches (
+            selling_price,
+            items ( id, name )
+          )
+        )
+      `)
       .order('created_at', { ascending: false });
 
     if (error) throw error;
 
     return data;
+  }
+
+  // ✅ GET SINGLE SALE
+  async getSaleById(id: number) {
+    const { data, error } = await this.supabase
+      .from('sales')
+      .select(`
+        *,
+        sale_items (
+          id,
+          stock_batch_id,
+          quantity,
+          subtotal,
+          stock_batches (
+            selling_price,
+            items ( id, name )
+          )
+        )
+      `)
+      .eq('id', id)
+      .single();
+
+    if (error) throw error;
+
+    return data;
+  }
+
+  // ✅ DELETE SALE
+  async deleteSale(id: number) {
+    const { error } = await this.supabase
+      .from('sales')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+
+    return { message: 'Sale deleted successfully' };
   }
 }
