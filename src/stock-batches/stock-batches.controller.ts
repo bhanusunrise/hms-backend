@@ -3,9 +3,9 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Query,
   UseGuards,
-  ParseIntPipe,
 } from '@nestjs/common';
 import { StockBatchesService } from './stock-batches.service';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
@@ -25,13 +25,13 @@ export class StockBatchesController {
       quantity: number;
       purchase_price: number;
       selling_price: number;
-      supplier_order_item_id?: number; // ✅ NEW (optional)
+      supplier_order_item_id?: number;
     },
   ) {
     return this.service.addStockBatch(body);
   }
 
-  // 📤 Sell stock (FIFO)
+  // 📤 Sell stock (FIFO - existing)
   @Post('sell')
   sellStock(
     @Body()
@@ -44,14 +44,44 @@ export class StockBatchesController {
     return this.service.sellStockFIFO(body);
   }
 
+  // ✅ NEW: Grouped stock by selling price
+  @Get('grouped')
+  getGroupedStocks(
+    @Query('item_id') item_id: string,
+    @Query('location_id') location_id?: string,
+  ) {
+    if (!item_id) {
+      throw new Error('item_id is required');
+    }
+
+    return this.service.getGroupedBatchesByPrice(
+      Number(item_id),
+      location_id ? Number(location_id) : undefined,
+    );
+  }
+
+  // ✅ NEW: Reduce stock FIFO (no sales logic)
+  @Put('reduce')
+  reduceStock(
+    @Body()
+    body: {
+      item_id: number;
+      location_id: number;
+      quantity: number;
+    },
+  ) {
+    return this.service.reduceStockFIFO(body);
+  }
+
+  // Existing
   @Get()
-getAvailable(
-  @Query('item_id') item_id?: string,
-  @Query('location_id') location_id?: string,
-) {
-  return this.service.getAvailableBatches(
-    item_id ? Number(item_id) : undefined,
-    location_id ? Number(location_id) : undefined,
-  );
-}
+  getAvailable(
+    @Query('item_id') item_id?: string,
+    @Query('location_id') location_id?: string,
+  ) {
+    return this.service.getAvailableBatches(
+      item_id ? Number(item_id) : undefined,
+      location_id ? Number(location_id) : undefined,
+    );
+  }
 }
