@@ -6,6 +6,8 @@ import {
   Post,
   UseGuards,
   Req,
+  Delete,
+  Patch,
 } from '@nestjs/common';
 import { ReturnsService } from './returns.service';
 import { CreateReturnDto } from './dto/create-return.dto/create-return.dto';
@@ -18,23 +20,37 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 export class ReturnsController {
   constructor(private readonly service: ReturnsService) {}
 
-  // 🔥 CREATE RETURN (any logged-in user)
+  // 🔹 CREATE RETURN (any user → pending if not admin)
   @Post()
   create(@Body() dto: CreateReturnDto, @Req() req: any) {
-    return this.service.createReturn(dto, req.user.id);
+    return this.service.createReturn(dto, req.user);
   }
 
-  // 🔥 VIEW RETURNS (admin only)
+  // 🔹 GET ALL RETURNS (admin only)
   @Roles('admin')
   @Get()
   findAll() {
     return this.service.getAllReturns();
   }
 
-  // 🔥 VIEW RETURN ITEMS (admin only)
+  // 🔹 GET RETURN ITEMS (admin only)
   @Roles('admin')
   @Get(':id/items')
   findItems(@Param('id') id: number) {
     return this.service.getReturnItems(Number(id));
+  }
+
+  // 🔥 APPROVE RETURN (admin only)
+  @Roles('admin')
+  @Patch(':id/approve')
+  approve(@Param('id') id: number) {
+    return this.service.approveReturn(Number(id));
+  }
+
+  // 🔥 DELETE RETURN (admin only)
+  @Roles('admin')
+  @Delete(':id')
+  remove(@Param('id') id: number) {
+    return this.service.deleteReturn(Number(id));
   }
 }

@@ -9,18 +9,21 @@ export class ReturnsService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  async createReturn(dto: CreateReturnDto, userId: number) {
+  // 🔹 CREATE RETURN
+  async createReturn(dto: CreateReturnDto, user: any) {
     const { items, ...returnData } = dto;
 
-    // 🔹 1. Create return (attach user_id)
+    // 🔥 role-based status
+    const status = user.role === 'admin' ? 'approved' : 'pending';
+
     const { data: returnRecord, error: returnError } =
       await this.supabase
         .from('returns')
         .insert([
           {
             ...returnData,
-            user_id: userId, // ✅ IMPORTANT
-            status: 'approved',
+            user_id: user.id,
+            status,
           },
         ])
         .select()
@@ -30,7 +33,7 @@ export class ReturnsService {
 
     let totalAmount = 0;
 
-    // 🔹 2. Process items
+    // 🔹 Insert items ONLY (no stock updates here)
     for (const item of items) {
       if (item.quantity <= 0) {
         throw new Error('Quantity must be greater than 0');
@@ -39,25 +42,24 @@ export class ReturnsService {
       const subtotal = item.quantity * item.unit_price;
       totalAmount += subtotal;
 
-      // 🔥 Validate sale_item (prevent over-return)
+      // 🔹 Validate sale_item
       if (item.sale_item_id) {
-        const { data: saleItem, error: saleItemError } =
+        const { data: saleItem, error } =
           await this.supabase
             .from('sale_items')
             .select('*')
             .eq('id', item.sale_item_id)
             .single();
 
-        if (saleItemError) throw new Error(saleItemError.message);
+        if (error) throw new Error(error.message);
 
         if (item.quantity > saleItem.quantity) {
           throw new Error(
-            `Return quantity exceeds sold quantity for sale_item_id ${item.sale_item_id}`,
+            `Return quantity exceeds sold quantity`,
           );
         }
       }
 
-      // 🔹 Insert return item
       const { error: itemError } = await this.supabase
         .from('return_items')
         .insert([
@@ -73,19 +75,94 @@ export class ReturnsService {
         ]);
 
       if (itemError) throw new Error(itemError.message);
+    }
 
-      // 🔹 Get batch
-      const { data: batch, error: batchError } =
-        await this.supabase
-          .from('stock_batches')
-          .select('*')
-          .eq('id', item.stock_batch_id)
-          .single();
+    // 🔹 Update total
+    await this.supabase
+      .from('returns')
+      .update({ total_amount: totalAmount })
+      .eq('id', returnRecord.id);
 
-      if (batchError) throw new Error(batchError.message);
+    // 🔥 If admin → auto approve stock
+    if (status === 'approved') {
+      await this.applyStockUpdates(returnRecord.id);
+    }
 
-      // 🔹 Restore batch quantity
-      const { error: updateBatchError } = await this.supabase
+    return {
+      success: true,
+      return_id: returnRecord.id,
+      total_amount: totalAmount,
+      status,
+    };
+  }
+
+  // 🔥 APPROVE RETURN
+  async approveReturn(returnId: number) {
+    // 🔹 get return
+    const { data: returnData, error } = await this.supabase
+      .from('returns')
+      .select('*')
+      .eq('id', returnId)
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    if (returnData.status === 'approved') {
+      throw new Error('Return already approved');
+    }
+
+    // 🔹 apply stock updates
+    await this.applyStockUpdates(returnId);
+
+    // 🔹 update status
+    await this.supabase
+      .from('returns')
+      .update({ status: 'approved' })
+      .eq('id', returnId);
+
+    return { message: 'Return approved successfully' };
+  }
+
+  // 🔥 DELETE RETURN
+  async deleteReturn(returnId: number) {
+    // 🔹 delete items first
+    const { error: itemError } = await this.supabase
+      .from('return_items')
+      .delete()
+      .eq('return_id', returnId);
+
+    if (itemError) throw new Error(itemError.message);
+
+    // 🔹 delete return
+    const { error } = await this.supabase
+      .from('returns')
+      .delete()
+      .eq('id', returnId);
+
+    if (error) throw new Error(error.message);
+
+    return { message: 'Return deleted successfully' };
+  }
+
+  // 🔥 APPLY STOCK (used in approve)
+  private async applyStockUpdates(returnId: number) {
+    const { data: items, error } = await this.supabase
+      .from('return_items')
+      .select('*')
+      .eq('return_id', returnId);
+
+    if (error) throw new Error(error.message);
+
+    for (const item of items) {
+      // 🔹 get batch
+      const { data: batch } = await this.supabase
+        .from('stock_batches')
+        .select('*')
+        .eq('id', item.stock_batch_id)
+        .single();
+
+      // 🔹 restore stock
+      await this.supabase
         .from('stock_batches')
         .update({
           quantity_remaining:
@@ -93,44 +170,19 @@ export class ReturnsService {
         })
         .eq('id', batch.id);
 
-      if (updateBatchError)
-        throw new Error(updateBatchError.message);
-
-      // 🔹 Update inventory
-      const { error: rpcError } = await this.supabase.rpc(
-        'increment_inventory',
-        {
-          item_id_param: item.item_id,
-          location_id_param: batch.location_id,
-          qty: item.quantity,
-        },
-      );
-
-      if (rpcError) throw new Error(rpcError.message);
+      // 🔹 update inventory
+      await this.supabase.rpc('increment_inventory', {
+        item_id_param: item.item_id,
+        location_id_param: batch.location_id,
+        qty: item.quantity,
+      });
     }
-
-    // 🔹 3. Update total
-    const { error: updateError } = await this.supabase
-      .from('returns')
-      .update({ total_amount: totalAmount })
-      .eq('id', returnRecord.id);
-
-    if (updateError) throw new Error(updateError.message);
-
-    return {
-      success: true,
-      return_id: returnRecord.id,
-      total_amount: totalAmount,
-    };
   }
 
   async getAllReturns() {
     const { data, error } = await this.supabase
       .from('returns')
-      .select(`
-        *,
-        users(name)
-      `)
+      .select(`*, users(name)`)
       .order('created_at', { ascending: false });
 
     if (error) throw new Error(error.message);
