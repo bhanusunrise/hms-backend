@@ -9,14 +9,20 @@ export class ReturnsService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  async createReturn(dto: CreateReturnDto) {
+  async createReturn(dto: CreateReturnDto, userId: number) {
     const { items, ...returnData } = dto;
 
-    // 1. Create return
+    // 🔹 1. Create return (attach user_id)
     const { data: returnRecord, error: returnError } =
       await this.supabase
         .from('returns')
-        .insert([{ ...returnData, status: 'approved' }])
+        .insert([
+          {
+            ...returnData,
+            user_id: userId, // ✅ IMPORTANT
+            status: 'approved',
+          },
+        ])
         .select()
         .single();
 
@@ -24,12 +30,34 @@ export class ReturnsService {
 
     let totalAmount = 0;
 
-    // 2. Process items
+    // 🔹 2. Process items
     for (const item of items) {
+      if (item.quantity <= 0) {
+        throw new Error('Quantity must be greater than 0');
+      }
+
       const subtotal = item.quantity * item.unit_price;
       totalAmount += subtotal;
 
-      // insert return item
+      // 🔥 Validate sale_item (prevent over-return)
+      if (item.sale_item_id) {
+        const { data: saleItem, error: saleItemError } =
+          await this.supabase
+            .from('sale_items')
+            .select('*')
+            .eq('id', item.sale_item_id)
+            .single();
+
+        if (saleItemError) throw new Error(saleItemError.message);
+
+        if (item.quantity > saleItem.quantity) {
+          throw new Error(
+            `Return quantity exceeds sold quantity for sale_item_id ${item.sale_item_id}`,
+          );
+        }
+      }
+
+      // 🔹 Insert return item
       const { error: itemError } = await this.supabase
         .from('return_items')
         .insert([
@@ -39,14 +67,14 @@ export class ReturnsService {
             stock_batch_id: item.stock_batch_id,
             quantity: item.quantity,
             unit_price: item.unit_price,
-            subtotal,
+            sale_item_id: item.sale_item_id,
             reason: item.reason,
           },
         ]);
 
       if (itemError) throw new Error(itemError.message);
 
-      // get batch
+      // 🔹 Get batch
       const { data: batch, error: batchError } =
         await this.supabase
           .from('stock_batches')
@@ -56,7 +84,7 @@ export class ReturnsService {
 
       if (batchError) throw new Error(batchError.message);
 
-      // restore batch qty
+      // 🔹 Restore batch quantity
       const { error: updateBatchError } = await this.supabase
         .from('stock_batches')
         .update({
@@ -68,19 +96,26 @@ export class ReturnsService {
       if (updateBatchError)
         throw new Error(updateBatchError.message);
 
-      // update inventory
-      await this.supabase.rpc('increment_inventory', {
-        item_id_param: item.item_id,
-        location_id_param: batch.location_id,
-        qty: item.quantity,
-      });
+      // 🔹 Update inventory
+      const { error: rpcError } = await this.supabase.rpc(
+        'increment_inventory',
+        {
+          item_id_param: item.item_id,
+          location_id_param: batch.location_id,
+          qty: item.quantity,
+        },
+      );
+
+      if (rpcError) throw new Error(rpcError.message);
     }
 
-    // 3. update total
-    await this.supabase
+    // 🔹 3. Update total
+    const { error: updateError } = await this.supabase
       .from('returns')
       .update({ total_amount: totalAmount })
       .eq('id', returnRecord.id);
+
+    if (updateError) throw new Error(updateError.message);
 
     return {
       success: true,
@@ -92,7 +127,10 @@ export class ReturnsService {
   async getAllReturns() {
     const { data, error } = await this.supabase
       .from('returns')
-      .select('*')
+      .select(`
+        *,
+        users(name)
+      `)
       .order('created_at', { ascending: false });
 
     if (error) throw new Error(error.message);
@@ -102,7 +140,11 @@ export class ReturnsService {
   async getReturnItems(return_id: number) {
     const { data, error } = await this.supabase
       .from('return_items')
-      .select('*')
+      .select(`
+        *,
+        items(name),
+        stock_batches(selling_price)
+      `)
       .eq('return_id', return_id);
 
     if (error) throw new Error(error.message);
