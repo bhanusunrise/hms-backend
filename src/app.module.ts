@@ -18,6 +18,8 @@ import { ReturnsModule } from './returns/returns.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
 import { SupplierReturnsModule } from './supplier-returns/supplier-returns.module';
+import { AccountsService } from './accounts/accounts.service';
+import { AccountsModule } from './accounts/accounts.module';
 
 @Module({
   imports: [
@@ -39,8 +41,9 @@ import { SupplierReturnsModule } from './supplier-returns/supplier-returns.modul
     MailModule,
     StorageModule,
     SupplierReturnsModule,
+    AccountsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, AccountsService],
 })
 export class AppModule {}
