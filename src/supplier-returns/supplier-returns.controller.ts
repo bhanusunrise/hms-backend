@@ -1,0 +1,56 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+  Req,
+  Delete,
+  Patch,
+} from '@nestjs/common';
+import { SupplierReturnsService } from './supplier-returns.service';
+import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto/create-supplier-return.dto';
+import { JwtGuard } from 'src/auth/guards/jwt.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+
+@UseGuards(JwtGuard, RolesGuard)
+@Controller('supplier-returns')
+export class SupplierReturnsController {
+  constructor(private readonly service: SupplierReturnsService) {}
+
+  // 🔹 CREATE
+  @Post()
+  create(@Body() dto: CreateSupplierReturnDto, @Req() req: any) {
+    return this.service.createSupplierReturn(dto, req.user);
+  }
+
+  // 🔹 GET ALL (admin only)
+  @Roles('admin')
+  @Get()
+  findAll() {
+    return this.service.getAllSupplierReturns();
+  }
+
+  // 🔹 GET ITEMS
+  @Roles('admin')
+  @Get(':id/items')
+  findItems(@Param('id') id: number) {
+    return this.service.getSupplierReturnItems(Number(id));
+  }
+
+  // 🔥 APPROVE
+  @Roles('admin')
+  @Patch(':id/approve')
+  approve(@Param('id') id: number) {
+    return this.service.approveSupplierReturn(Number(id));
+  }
+
+  // 🔥 DELETE
+  @Roles('admin')
+  @Delete(':id')
+  remove(@Param('id') id: number) {
+    return this.service.deleteSupplierReturn(Number(id));
+  }
+}

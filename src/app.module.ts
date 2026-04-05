@@ -17,6 +17,7 @@ import { BillingModule } from './billing/billing.module';
 import { ReturnsModule } from './returns/returns.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
+import { SupplierReturnsModule } from './supplier-returns/supplier-returns.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { StorageModule } from './storage/storage.module';
     ReturnsModule,
     MailModule,
     StorageModule,
+    SupplierReturnsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

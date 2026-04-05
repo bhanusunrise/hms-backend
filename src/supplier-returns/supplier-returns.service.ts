@@ -1,0 +1,192 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto/create-supplier-return.dto';
+
+@Injectable()
+export class SupplierReturnsService {
+  constructor(
+    @Inject('SUPABASE_CLIENT')
+    private readonly supabase: SupabaseClient,
+  ) {}
+
+  // 🔹 CREATE
+  async createSupplierReturn(dto: CreateSupplierReturnDto, user: any) {
+    const { items, ...data } = dto;
+
+    const status = user.role === 'admin' ? 'approved' : 'pending';
+
+    const { data: record, error } = await this.supabase
+      .from('supplier_returns')
+      .insert([
+        {
+          ...data,
+          user_id: user.id,
+          status,
+        },
+      ])
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    let totalAmount = 0;
+
+    for (const item of items) {
+      if (item.quantity <= 0) {
+        throw new Error('Quantity must be greater than 0');
+      }
+
+      const subtotal = item.quantity * item.unit_price;
+      totalAmount += subtotal;
+
+      // 🔹 validate supplier order item
+      const { data: orderItem, error: orderError } =
+        await this.supabase
+          .from('supplier_order_items')
+          .select('*')
+          .eq('id', item.supplier_order_item_id)
+          .single();
+
+      if (orderError) throw new Error(orderError.message);
+
+      if (item.quantity > orderItem.quantity) {
+        throw new Error('Return quantity exceeds ordered quantity');
+      }
+
+      const { error: itemError } = await this.supabase
+        .from('supplier_return_items')
+        .insert([
+          {
+            supplier_return_id: record.id,
+            supplier_order_item_id: item.supplier_order_item_id,
+            item_id: item.item_id,
+            stock_batch_id: item.stock_batch_id,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            reason: item.reason,
+          },
+        ]);
+
+      if (itemError) throw new Error(itemError.message);
+    }
+
+    // 🔹 update total
+    await this.supabase
+      .from('supplier_returns')
+      .update({ total_amount: totalAmount })
+      .eq('id', record.id);
+
+    // 🔥 auto approve
+    if (status === 'approved') {
+      await this.applyStockUpdates(record.id);
+    }
+
+    return {
+      success: true,
+      supplier_return_id: record.id,
+      total_amount: totalAmount,
+      status,
+    };
+  }
+
+  // 🔥 APPROVE
+  async approveSupplierReturn(id: number) {
+    const { data, error } = await this.supabase
+      .from('supplier_returns')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    if (data.status === 'approved') {
+      throw new Error('Already approved');
+    }
+
+    await this.applyStockUpdates(id);
+
+    await this.supabase
+      .from('supplier_returns')
+      .update({ status: 'approved' })
+      .eq('id', id);
+
+    return { message: 'Supplier return approved successfully' };
+  }
+
+  // 🔥 DELETE
+  async deleteSupplierReturn(id: number) {
+    await this.supabase
+      .from('supplier_return_items')
+      .delete()
+      .eq('supplier_return_id', id);
+
+    const { error } = await this.supabase
+      .from('supplier_returns')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw new Error(error.message);
+
+    return { message: 'Supplier return deleted successfully' };
+  }
+
+  // 🔥 APPLY STOCK (REVERSE)
+  private async applyStockUpdates(returnId: number) {
+    const { data: items, error } = await this.supabase
+      .from('supplier_return_items')
+      .select('*')
+      .eq('supplier_return_id', returnId);
+
+    if (error) throw new Error(error.message);
+
+    for (const item of items) {
+      if (!item.stock_batch_id) continue;
+
+      const { data: batch } = await this.supabase
+        .from('stock_batches')
+        .select('*')
+        .eq('id', item.stock_batch_id)
+        .single();
+
+      // 🔻 reduce stock (supplier return = sending back)
+      await this.supabase
+        .from('stock_batches')
+        .update({
+          quantity_remaining:
+            batch.quantity_remaining - item.quantity,
+        })
+        .eq('id', batch.id);
+
+      // 🔻 reduce inventory
+      await this.supabase.rpc('decrement_inventory', {
+        item_id_param: item.item_id,
+        location_id_param: batch.location_id,
+        qty: item.quantity,
+      });
+    }
+  }
+
+  async getAllSupplierReturns() {
+    const { data, error } = await this.supabase
+      .from('supplier_returns')
+      .select(`*, users(name)`)
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return data;
+  }
+
+  async getSupplierReturnItems(id: number) {
+    const { data, error } = await this.supabase
+      .from('supplier_return_items')
+      .select(`
+        *,
+        items(name),
+        stock_batches(selling_price)
+      `)
+      .eq('supplier_return_id', id);
+
+    if (error) throw new Error(error.message);
+    return data;
+  }
+}
