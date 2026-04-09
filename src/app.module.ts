@@ -20,6 +20,8 @@ import { StorageModule } from './storage/storage.module';
 import { SupplierReturnsModule } from './supplier-returns/supplier-returns.module';
 import { AccountsService } from './accounts/accounts.service';
 import { AccountsModule } from './accounts/accounts.module';
+import { TransactionsController } from './transactions/transactions.controller';
+import { TransactionsModule } from './transactions/transactions.module';
 
 @Module({
   imports: [
@@ -42,8 +44,9 @@ import { AccountsModule } from './accounts/accounts.module';
     StorageModule,
     SupplierReturnsModule,
     AccountsModule,
+    TransactionsModule,
   ],
   controllers: [AppController],
-  providers: [AppService, AccountsService],
+  providers: [AppService],
 })
 export class AppModule {}
