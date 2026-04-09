@@ -45,4 +45,16 @@ export class SupplierOrdersController {
   delete(@Param('id') id: string) {
     return this.service.deleteSupplierOrder(Number(id));
   }
+
+  @Post(':id/pay')
+pay(
+  @Param('id') id: string,
+  @Body() body: { account_id: number; amount: number },
+) {
+  return this.service.paySupplierOrder(
+    Number(id),
+    body.account_id,
+    body.amount,
+  );
+}
 }
