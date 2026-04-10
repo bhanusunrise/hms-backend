@@ -126,31 +126,33 @@ async createSupplierOrder(dto: any) {
       .from('supplier_orders')
       .select(
         `
+          id,
+  created_at,
+  ordered_data,
+  expected_date,
+  total_amount,
+  status,
+
+  suppliers (
+    id,
+    name
+  ),
+
+  supplier_order_items (
+    id,
+    unit_price,
+    quantity,
+
+    items (
+      id,
+      name,
+      units (
         id,
-        created_at,
-        ordered_data,
-        expected_date,
-
-        suppliers (
-          id,
-          name
-        ),
-
-        supplier_order_items (
-          id,
-          unit_price,
-          quantity,
-
-          items (
-            id,
-            name,
-            units (
-              id,
-              name,
-              abbravation
-            )
-          )
-        )
+        name,
+        abbravation
+      )
+    )
+  )
       `,
         { count: 'exact' },
       )
@@ -171,30 +173,32 @@ async createSupplierOrder(dto: any) {
       .from('supplier_orders')
       .select(`
         id,
-        created_at,
-        ordered_data,
-        expected_date,
+  created_at,
+  ordered_data,
+  expected_date,
+  total_amount,
+  status,
 
-        suppliers (
-          id,
-          name
-        ),
+  suppliers (
+    id,
+    name
+  ),
 
-        supplier_order_items (
-          id,
-          unit_price,
-          quantity,
+  supplier_order_items (
+    id,
+    unit_price,
+    quantity,
 
-          items (
-            id,
-            name,
-            units (
-              id,
-              name,
-              abbravation
-            )
-          )
-        )
+    items (
+      id,
+      name,
+      units (
+        id,
+        name,
+        abbravation
+      )
+    )
+  )
       `)
       .eq('id', id)
       .single();
@@ -290,5 +294,28 @@ async createSupplierOrder(dto: any) {
     message: 'Payment recorded successfully',
     remaining: newRemaining,
   };
+}
+async getSupplierOrderPayments(orderId: number) {
+  const { data, error } = await this.supabase
+    .from('transactions')
+    .select(`
+      id,
+      amount,
+      created_at,
+      from_account_id,
+
+      accounts:from_account_id (
+        id,
+        name,
+        type
+      )
+    `)
+    .eq('reference_type', 'supplier_order')
+    .eq('reference_id', orderId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  return data;
 }
 }

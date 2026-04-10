@@ -57,4 +57,9 @@ pay(
     body.amount,
   );
 }
+
+@Get(':id/payments')
+getPayments(@Param('id') id: string) {
+  return this.service.getSupplierOrderPayments(Number(id));
+}
 }
