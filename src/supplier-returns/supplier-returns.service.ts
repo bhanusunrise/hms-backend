@@ -90,28 +90,46 @@ export class SupplierReturnsService {
   }
 
   // 🔥 APPROVE
-  async approveSupplierReturn(id: number) {
-    const { data, error } = await this.supabase
-      .from('supplier_returns')
-      .select('*')
-      .eq('id', id)
-      .single();
+async approveSupplierReturn(id: number) {
+  // 🔹 1. Get return
+  const { data, error } = await this.supabase
+    .from('supplier_returns')
+    .select('*')
+    .eq('id', id)
+    .single();
 
-    if (error) throw new Error(error.message);
+  if (error) throw new Error(error.message);
 
-    if (data.status === 'approved') {
-      throw new Error('Already approved');
-    }
-
-    await this.applyStockUpdates(id);
-
-    await this.supabase
-      .from('supplier_returns')
-      .update({ status: 'approved' })
-      .eq('id', id);
-
-    return { message: 'Supplier return approved successfully' };
+  if (data.status === 'approved') {
+    throw new Error('Already approved');
   }
+
+  // 🔹 2. Apply stock reversal
+  await this.applyStockUpdates(id);
+
+  // 🔹 3. Create transaction (💰 MONEY COMING BACK)
+  const { error: txError } = await this.supabase
+    .from('transactions')
+    .insert({
+      to_account_id: null, // optional if you have default cash account
+      from_account_id: null, // supplier (optional future improvement)
+      amount: data.total_amount,
+      type: 'supplier_return',
+      reference_type: 'supplier_return',
+      reference_id: data.id,
+      description: `Refund from supplier return #${data.id}`,
+    });
+
+  if (txError) throw new Error(txError.message);
+
+  // 🔹 4. Update status
+  await this.supabase
+    .from('supplier_returns')
+    .update({ status: 'approved' })
+    .eq('id', id);
+
+  return { message: 'Supplier return approved successfully' };
+}
 
   // 🔥 DELETE
   async deleteSupplierReturn(id: number) {
@@ -172,7 +190,12 @@ export class SupplierReturnsService {
       .select(`*, users(name)`)
       .order('created_at', { ascending: false });
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      throw new Error(error.message);
+      console.error('Error fetching supplier returns:', error);
+    
+    }
+    console.log('Fetched supplier returns:', data);
     return data;
   }
 
@@ -189,4 +212,28 @@ export class SupplierReturnsService {
     if (error) throw new Error(error.message);
     return data;
   }
+
+  async getSupplierReturnTransactions(returnId: number) {
+  const { data, error } = await this.supabase
+    .from('transactions')
+    .select(`
+      id,
+      amount,
+      created_at,
+      to_account_id,
+
+      accounts:to_account_id (
+        id,
+        name,
+        type
+      )
+    `)
+    .eq('reference_type', 'supplier_return')
+    .eq('reference_id', returnId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  return data;
+}
 }

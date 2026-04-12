@@ -41,13 +41,18 @@ export class JwtGuard implements CanActivate {
     }
 
     try {
-      const decoded = verifyAccessToken(token);
+      const decoded: any = verifyAccessToken(token);
 
-      // ✅ attach user to request
-      request.user = decoded;
+request.user = {
+  userId: Number(decoded.userId), // 🔥 enforce number
+  role: decoded.role,
+};
+
+    console.log('Decoded JWT:', request.user); // 🔍 debug log
 
       return true;
     } catch (err) {
+      
       throw new UnauthorizedException('Invalid or expired token');
     }
   }

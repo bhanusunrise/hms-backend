@@ -59,10 +59,21 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token expired');
     }
 
-    const accessToken = generateAccessToken({
-      userId: data.user_id,
-      role: data.role || 'user', // adjust if needed
-    });
+    // 🔥 get user role
+const { data: user, error: userError } = await this.supabase
+  .from('users')
+  .select('id, role')
+  .eq('id', data.user_id)
+  .single();
+
+if (userError || !user) {
+  throw new UnauthorizedException('User not found');
+}
+
+const accessToken = generateAccessToken({
+  userId: user.id,
+  role: user.role, // ✅ correct role
+});
 
     return { accessToken };
   }

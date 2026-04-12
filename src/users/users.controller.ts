@@ -25,13 +25,23 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 export class UsersController {
   constructor(
     private usersService: UsersService,
-    private authService: AuthService, // ✅ INJECT
+    //private authService: AuthService, // ✅ INJECT
   ) {}
 
   @Roles('admin')
   @Post()
   create(@Body() body: any) {
     return this.usersService.createUser(body);
+  }
+
+    @Get('me')
+  @UseGuards(JwtGuard)
+  async getMe(@Req() req: any) {
+    const userId = Number(req.user?.userId);
+
+    const user = await this.usersService.findById(userId);
+
+    return user;
   }
 
   // 🔥 LOGIN (STEP 1)

@@ -21,6 +21,7 @@ export class SupplierReturnsController {
   constructor(private readonly service: SupplierReturnsService) {}
 
   // 🔹 CREATE
+  @Roles('admin')
   @Post()
   create(@Body() dto: CreateSupplierReturnDto, @Req() req: any) {
     return this.service.createSupplierReturn(dto, req.user);
@@ -53,4 +54,10 @@ export class SupplierReturnsController {
   remove(@Param('id') id: number) {
     return this.service.deleteSupplierReturn(Number(id));
   }
+
+  @Roles('admin')
+  @Get(':id/transactions')
+  getTransactions(@Param('id') id: string) {
+  return this.service.getSupplierReturnTransactions(Number(id));
+}
 }

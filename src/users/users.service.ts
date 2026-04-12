@@ -305,24 +305,22 @@ async verifyLoginOtp(email: string, otp: string) {
   }
 
     async getUserById(id: number) {
-    const { data, error } = await this.supabase
-      .from('users')
-      .select('id, name, email, role, created_at, profile_picture')
-      .eq('id', id)
-      .single();
-
-    if (error) throw new Error(error.message);
-
-    return {
-      ...data,
-      profile_picture_url: data.profile_picture
-        ? this.storageService.getPublicUrl(
-            'profile_pictures',
-            data.profile_picture,
-          )
-        : null,
-    };
+  if (!id || isNaN(id)) {
+    throw new Error('Invalid ID passed to getUserById');
   }
+
+  const { data, error } = await this.supabase
+    .from('users')
+    .select('id, name, email, role')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) {
+    throw new Error('User not found');
+  }
+
+  return data;
+}
 
   async updateUser(id: number, dto: any) {
     let updatedData = { ...dto };
@@ -422,5 +420,19 @@ async updateProfile(userId: number, data: { name?: string }) {
   if (error) throw new Error(error.message);
 
   return updatedUser;
+}
+
+async findById(id: number) {
+  const { data, error } = await this.supabase
+    .from('users')
+    .select('id, name, email, role')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) {
+    throw new Error('User not found');
+  }
+
+  return data;
 }
 }
