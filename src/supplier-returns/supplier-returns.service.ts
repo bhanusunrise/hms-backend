@@ -236,4 +236,67 @@ async approveSupplierReturn(id: number) {
 
   return data;
 }
+
+async refundSupplierReturn(
+  id: number,
+  payload: { amount: number; account_id?: number }
+) {
+  const { amount, account_id } = payload;
+
+  if (!amount || amount <= 0) {
+    throw new Error('Invalid refund amount');
+  }
+
+  // 🔹 1. Get supplier return
+  const { data: returnData, error } = await this.supabase
+    .from('supplier_returns')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (error || !returnData) {
+    throw new Error('Supplier return not found');
+  }
+
+  if (returnData.status !== 'approved') {
+    throw new Error('Refund allowed only for approved returns');
+  }
+
+  // 🔹 2. Calculate already refunded amount
+  const { data: existingTx } = await this.supabase
+    .from('transactions')
+    .select('amount')
+    .eq('reference_type', 'supplier_return')
+    .eq('reference_id', id);
+
+  const refundedTotal =
+    existingTx?.reduce((sum, tx) => sum + tx.amount, 0) || 0;
+
+  const remaining = returnData.total_amount - refundedTotal;
+
+  if (amount > remaining) {
+    throw new Error('Refund exceeds remaining amount');
+  }
+
+  // 🔹 3. Create transaction (💰 money coming in)
+  const { error: txError } = await this.supabase
+    .from('transactions')
+    .insert({
+      to_account_id: account_id || null,
+      from_account_id: null,
+      amount,
+      type: 'supplier_return_refund',
+      reference_type: 'supplier_return',
+      reference_id: id,
+      description: `Refund received for supplier return #${id}`,
+    });
+
+  if (txError) throw new Error(txError.message);
+
+  return {
+    message: 'Refund recorded successfully',
+    refunded: amount,
+    remaining: remaining - amount,
+  };
+}
 }

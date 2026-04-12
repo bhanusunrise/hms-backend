@@ -20,6 +20,19 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 export class SupplierReturnsController {
   constructor(private readonly service: SupplierReturnsService) {}
 
+
+  @Roles('admin')
+@Post(':id/refund')
+refund(
+  @Param('id') id: string,
+  @Body() body: { amount: number; account_id?: number }
+) {
+  return this.service.refundSupplierReturn(
+    Number(id),
+    body
+  );
+}
+
   // 🔹 CREATE
   @Roles('admin')
   @Post()
