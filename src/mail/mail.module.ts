@@ -24,6 +24,7 @@ import { ConfigService } from '@nestjs/config';
             host: 'smtp.gmail.com',
             port: Number(config.get('EMAIL_PORT')) || 587,
             secure: false,
+            family: 4,
             auth: {
               user: config.get('GMAIL'),
               pass: config.get('GOOGLE_APP_PASSWORD'),
@@ -34,6 +35,7 @@ import { ConfigService } from '@nestjs/config';
           },
         };
       },
+      imports: undefined
     }),
   ],
   providers: [MailService],
