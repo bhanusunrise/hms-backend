@@ -82,7 +82,7 @@ export class BillingService {
     const { error: txError } = await this.supabase
       .from('transactions')
       .insert({
-        to_account_id: dto.account_id || null, // 💰 where money goes (cash/bank)
+        to_account_id: dto.account_id || 1, // 💰 where money goes (cash/bank)
         from_account_id: null,
         amount: final_amount,
         type: 'sale',

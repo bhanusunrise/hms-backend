@@ -148,7 +148,7 @@ export class ReturnsService {
     const { error } = await this.supabase
       .from('transactions')
       .insert({
-        from_account_id: accountId || null, // 💸 money leaves
+        from_account_id: accountId || 1, // 💸 money leaves
         to_account_id: null,
         amount: amount,
         type: 'sale_return',

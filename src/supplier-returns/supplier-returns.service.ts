@@ -282,7 +282,7 @@ async refundSupplierReturn(
   const { error: txError } = await this.supabase
     .from('transactions')
     .insert({
-      to_account_id: account_id || null,
+      to_account_id: account_id || 1, // 💰 money goes to (cash/bank)
       from_account_id: null,
       amount,
       type: 'supplier_return_refund',
