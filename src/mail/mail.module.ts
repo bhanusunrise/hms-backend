@@ -23,7 +23,7 @@ import { ConfigService } from '@nestjs/config';
           transport: {
             host: 'smtp.gmail.com',
             port: Number(config.get('EMAIL_PORT')) || 587,
-            secure: false,
+            secure: true,
             family: 4,
             auth: {
               user: config.get('GMAIL'),
