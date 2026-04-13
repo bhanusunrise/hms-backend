@@ -11,7 +11,7 @@ async function bootstrap() {
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
   app.use(cookieParser());
 
-  // 🔥 FORCE HEADERS (IMPORTANT FOR VERCEL)
+  // 🔥 CRITICAL FIX (put BEFORE enableCors)
   app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', 'https://hardwarebuddy.vercel.app');
     res.header('Access-Control-Allow-Credentials', 'true');
@@ -24,6 +24,7 @@ async function bootstrap() {
       'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     );
 
+    // ✅ HANDLE PREFLIGHT
     if (req.method === 'OPTIONS') {
       return res.sendStatus(200);
     }
@@ -32,7 +33,7 @@ async function bootstrap() {
   });
 
   app.enableCors({
-    origin: ['http://localhost:8080', 'https://hardwarebuddy.vercel.app'],
+    origin: ['https://hardwarebuddy.vercel.app'],
     credentials: true,
   });
 
