@@ -13,7 +13,7 @@ async function bootstrap() {
 
   // 🔥 FORCE HEADERS (IMPORTANT FOR VERCEL)
   app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', 'https://frontendcode.vercel.app');
+    res.header('Access-Control-Allow-Origin', 'https://hardwarebuddy.vercel.app');
     res.header('Access-Control-Allow-Credentials', 'true');
     res.header(
       'Access-Control-Allow-Headers',
@@ -32,7 +32,7 @@ async function bootstrap() {
   });
 
   app.enableCors({
-    origin: ['http://localhost:8080', 'https://frontendcode.vercel.app'],
+    origin: ['http://localhost:8080', 'https://hardwarebuddy.vercel.app'],
     credentials: true,
   });
 
