@@ -7,17 +7,32 @@ import cookieParser from 'cookie-parser';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // 🔥 FIX: Increase payload size limit
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
-
-  // ✅ ADD THIS (CRITICAL)
   app.use(cookieParser());
 
-  // ✅ Enable CORS
+  // 🔥 FORCE HEADERS (IMPORTANT FOR VERCEL)
+  app.use((req, res, next) => {
+    res.header('Access-Control-Allow-Origin', 'https://frontendcode.vercel.app');
+    res.header('Access-Control-Allow-Credentials', 'true');
+    res.header(
+      'Access-Control-Allow-Headers',
+      'Origin, X-Requested-With, Content-Type, Accept, Authorization',
+    );
+    res.header(
+      'Access-Control-Allow-Methods',
+      'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    );
+
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(200);
+    }
+
+    next();
+  });
+
   app.enableCors({
-    origin: ['http://localhost:8080', 'https://hardwarebuddy.vercel.app'],
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    origin: ['http://localhost:8080', 'https://frontendcode.vercel.app'],
     credentials: true,
   });
 
