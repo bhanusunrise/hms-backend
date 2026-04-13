@@ -5,4 +5,6 @@ export class CreateSaleDto {
   user_id?: number;
   discount?: number;
   items: CreateSaleItemDto[];
+
+  account_id?: number;
 }
