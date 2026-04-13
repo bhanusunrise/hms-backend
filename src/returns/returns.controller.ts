@@ -40,6 +40,13 @@ export class ReturnsController {
     return this.service.getReturnItems(Number(id));
   }
 
+  // 🔥 GET RETURN TRANSACTIONS (NEW)
+  @Roles('admin')
+  @Get(':id/transactions')
+  getTransactions(@Param('id') id: number) {
+    return this.service.getReturnTransactions(Number(id));
+  }
+
   // 🔥 APPROVE RETURN (admin only)
   @Roles('admin')
   @Patch(':id/approve')
