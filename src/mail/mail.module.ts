@@ -9,32 +9,28 @@ import { ConfigService } from '@nestjs/config';
     MailerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        // 🔥 DEBUG HERE (correct place)
         console.log("📧 MAIL DEBUG --------------------");
-        console.log("GMAIL:", config.get('GMAIL') || "❌ MISSING");
         console.log(
-          "APP PASSWORD:",
-          config.get('GOOGLE_APP_PASSWORD') ? "✅ LOADED" : "❌ MISSING"
+          "BREVO API KEY:",
+          config.get('BREVO_API_KEY') ? "✅ LOADED" : "❌ MISSING"
         );
-        console.log("EMAIL_PORT:", config.get('EMAIL_PORT') || "❌ MISSING");
         console.log("----------------------------------");
 
         return {
           transport: {
-  host: 'smtp-relay.brevo.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: 'info@harwarebuddy.com', // 👈 your domain email
-    pass: process.env.BREVO_API_KEY,
-  },
-},
-defaults: {
-  from: `"Hardware Buddy" <info@harwarebuddy.com>`,
-},
+            host: 'smtp-relay.brevo.com',
+            port: 587,
+            secure: false,
+            auth: {
+              user: config.get('BREVO_EMAIL'), // 👈 better to store in env
+              pass: config.get('BREVO_API_KEY'),
+            },
+          },
+          defaults: {
+            from: `"Hardware Buddy" <${config.get('BREVO_EMAIL')}>`,
+          },
         };
       },
-      imports: undefined
     }),
   ],
   providers: [MailService],
