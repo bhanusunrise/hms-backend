@@ -1,21 +1,43 @@
-import { Injectable, UseGuards } from '@nestjs/common';
-import { MailerService } from '@nestjs-modules/mailer';
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { otpTemplate } from './templates/otp.template';
 import { welcomeTemplate } from './templates/welcome.template';
 import { passwordTemplate } from './templates/password.template';
-import { JwtGuard } from 'src/auth/guards/jwt.guard';
 
-@UseGuards(JwtGuard)
 @Injectable()
 export class MailService {
-  constructor(private readonly mailerService: MailerService) {}
+  private readonly apiKey: string;
+  private readonly sender: string;
+
+  constructor(private config: ConfigService) {
+    this.apiKey = this.config.get<string>('BREVO_API_KEY')!;
+    this.sender = this.config.get<string>('BREVO_EMAIL')!;
+  }
 
   private async send(to: string, subject: string, html: string) {
-    return this.mailerService.sendMail({
-      to,
-      subject,
-      html,
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-key': this.apiKey,
+      },
+      body: JSON.stringify({
+        sender: {
+          name: 'Hardware Buddy',
+          email: this.sender,
+        },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+      }),
     });
+
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(`Brevo API Error: ${error}`);
+    }
+
+    return res.json();
   }
 
   // 🔹 OTP EMAIL
