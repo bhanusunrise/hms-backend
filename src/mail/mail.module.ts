@@ -21,17 +21,17 @@ import { ConfigService } from '@nestjs/config';
 
         return {
           transport: {
-            host: 'smtp.gmail.com',
-            port: Number(config.get('EMAIL_PORT')) || 587,
-            secure: true,
-            auth: {
-              user: config.get('GMAIL'),
-              pass: config.get('GOOGLE_APP_PASSWORD'),
-            },
-          },
-          defaults: {
-            from: `"No Reply" <${config.get('GMAIL')}>`,
-          },
+  host: 'smtp-relay.brevo.com',
+  port: 587,
+  secure: false,
+  auth: {
+    user: 'info@harwarebuddy.com', // 👈 your domain email
+    pass: process.env.BREVO_API_KEY,
+  },
+},
+defaults: {
+  from: `"Hardware Buddy" <info@harwarebuddy.com>`,
+},
         };
       },
       imports: undefined
