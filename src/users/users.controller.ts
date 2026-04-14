@@ -65,8 +65,8 @@ async verifyLoginOtp(
   // 🍪 set cookie
   res.cookie('refreshToken', result.refreshToken, {
     httpOnly: true,
-    secure: false,
-    sameSite: 'lax',
+    secure: true,
+    sameSite: 'none',
     path: '/auth/refresh',
   });
 
