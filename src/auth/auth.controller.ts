@@ -49,8 +49,8 @@ async verifyOtp(@Req() req: any, @Res() res: any) {
   // 🔥 SET COOKIE HERE
   res.cookie('refreshToken', refreshToken, {
     httpOnly: true,
-    secure: false, // ⚠️ change to true in production (HTTPS)
-    sameSite: 'lax', // or 'none' if different origin
+    secure: true, // ⚠️ change to true in production (HTTPS)
+    sameSite: 'none', // or 'none' if different origin
     path: '/', // important
   });
 
