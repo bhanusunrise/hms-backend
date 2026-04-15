@@ -6,34 +6,39 @@ export class ItemsService {
     @Inject('SUPABASE_CLIENT') private supabase: any,
   ) {}
 
+  // 🔹 COMMON SELECT (avoid repetition)
+  private baseSelect = `
+    id,
+    name,
+    category,
+    status,
+    barcode,
+    unit_id,
+    created_at,
+    units (
+      id,
+      name,
+      abbravation
+    )
+  `;
+
   // 🔹 CREATE ITEM
   async createItem(dto: any) {
     const { data, error } = await this.supabase
       .from('items')
       .insert(dto)
-      .select(`
-        id,
-        name,
-        category,
-        status,
-        unit_id,
-        created_at,
-        units (
-          id,
-          name,
-          abbravation
-        )
-      `);
+      .select(this.baseSelect);
 
     if (error) throw new Error(error.message);
 
     return data;
   }
 
-  // 🔹 FETCH ITEMS (WITH UNIT NAME)
+  // 🔹 FETCH ITEMS (WITH UNIT + BARCODE)
   async fetchItems(query: any) {
     const {
       q,
+      barcode,
       limit = 10,
       offset = 0,
       order_by = 'id',
@@ -42,28 +47,18 @@ export class ItemsService {
 
     let request = this.supabase
       .from('items')
-      .select(
-        `
-        id,
-        name,
-        category,
-        status,
-        unit_id,
-        created_at,
-        units (
-          id,
-          name,
-          abbravation
-        )
-      `,
-        { count: 'exact' },
-      );
+      .select(this.baseSelect, { count: 'exact' });
 
-    // 🔍 Search
+    // 🔍 Search (name + category + barcode)
     if (q) {
       request = request.or(
-        `name.ilike.%${q}%,category.ilike.%${q}%`
+        `name.ilike.%${q}%,category.ilike.%${q}%,barcode.ilike.%${q}%`
       );
+    }
+
+    // 🔎 Exact barcode search (important for scanners)
+    if (barcode) {
+      request = request.eq('barcode', barcode);
     }
 
     // 📊 Sorting
@@ -84,24 +79,25 @@ export class ItemsService {
     };
   }
 
-  // 🔹 GET SINGLE ITEM (WITH UNIT)
+  // 🔹 GET SINGLE ITEM (WITH UNIT + BARCODE)
   async getItemById(id: number) {
     const { data, error } = await this.supabase
       .from('items')
-      .select(`
-        id,
-        name,
-        category,
-        status,
-        unit_id,
-        created_at,
-        units (
-          id,
-          name,
-          abbravation
-        )
-      `)
+      .select(this.baseSelect)
       .eq('id', id)
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    return data;
+  }
+
+  // 🔹 GET ITEM BY BARCODE (🔥 NEW - VERY IMPORTANT)
+  async getItemByBarcode(barcode: string) {
+    const { data, error } = await this.supabase
+      .from('items')
+      .select(this.baseSelect)
+      .eq('barcode', barcode)
       .single();
 
     if (error) throw new Error(error.message);
@@ -115,19 +111,7 @@ export class ItemsService {
       .from('items')
       .update(dto)
       .eq('id', id)
-      .select(`
-        id,
-        name,
-        category,
-        status,
-        unit_id,
-        created_at,
-        units (
-          id,
-          name,
-          abbravation
-        )
-      `);
+      .select(this.baseSelect);
 
     if (error) throw new Error(error.message);
 
