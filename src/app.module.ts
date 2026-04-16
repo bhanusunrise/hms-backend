@@ -23,6 +23,7 @@ import { AccountsModule } from './accounts/accounts.module';
 import { TransactionsController } from './transactions/transactions.controller';
 import { TransactionsModule } from './transactions/transactions.module';
 import { BarcodeModule } from './barcode/barcode.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { BarcodeModule } from './barcode/barcode.module';
     AccountsModule,
     TransactionsModule,
     BarcodeModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],
