@@ -73,6 +73,7 @@ async verifyLoginOtp(
   return res.json({
     message: result.message,
     accessToken: result.accessToken,
+    refreshToken: result.refreshToken, // 🔥 ADD THIS
     user: result.user,
   });
 }
