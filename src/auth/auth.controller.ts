@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Post,
   Req,
@@ -13,17 +14,20 @@ export class AuthController {
 
   // 🔄 REFRESH
   @Post('refresh')
-  async refresh(@Req() req: any, @Res() res: any) {
-    const token = req.cookies?.refreshToken;
+async refresh(@Req() req: any, @Body() body: any, @Res() res: any) {
+  const cookieToken = req.cookies?.refreshToken;
+  const bodyToken = body?.refreshToken;
 
-    if (!token) {
-      throw new UnauthorizedException('No refresh token');
-    }
+  const token = cookieToken || bodyToken;
 
-    const { accessToken } = await this.authService.refreshToken(token);
-
-    return res.json({ accessToken });
+  if (!token) {
+    throw new UnauthorizedException('No refresh token');
   }
+
+  const { accessToken } = await this.authService.refreshToken(token);
+
+  return res.json({ accessToken });
+}
 
   // 🚪 LOGOUT
   @Post('logout')
