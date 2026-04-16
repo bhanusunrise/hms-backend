@@ -18,12 +18,11 @@ import { ReturnsModule } from './returns/returns.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
 import { SupplierReturnsModule } from './supplier-returns/supplier-returns.module';
-import { AccountsService } from './accounts/accounts.service';
 import { AccountsModule } from './accounts/accounts.module';
-import { TransactionsController } from './transactions/transactions.controller';
 import { TransactionsModule } from './transactions/transactions.module';
 import { BarcodeModule } from './barcode/barcode.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
@@ -49,6 +48,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     TransactionsModule,
     BarcodeModule,
     DashboardModule,
+    ReportsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
