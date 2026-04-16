@@ -100,8 +100,12 @@ export class ItemsService {
       .eq('barcode', barcode)
       .single();
 
+    console.log('Fetched item by barcode:', data);
+
+
     if (error) throw new Error(error.message);
 
+    
     return data;
   }
 
