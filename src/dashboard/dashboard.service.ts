@@ -17,39 +17,47 @@ export class DashboardService {
 
     // 🔹 TOTAL ORDERS
     const totalOrdersQuery = this.applyDateFilter(
-      this.supabase.from('supplier_orders').select('*', { count: 'exact', head: true }),
+      this.supabase
+        .from('supplier_orders')
+        .select('*', { count: 'exact', head: true }),
       from_date,
       to_date,
     );
 
     // 🔹 TOTAL SUPPLIER RETURNS
     const supplierReturnsQuery = this.applyDateFilter(
-      this.supabase.from('supplier_returns').select('*', { count: 'exact', head: true }),
+      this.supabase
+        .from('supplier_returns')
+        .select('*', { count: 'exact', head: true }),
       from_date,
       to_date,
     );
 
     // 🔹 TOTAL BILL RETURNS
     const billReturnsQuery = this.applyDateFilter(
-      this.supabase.from('returns').select('*', { count: 'exact', head: true }),
+      this.supabase
+        .from('returns')
+        .select('*', { count: 'exact', head: true }),
       from_date,
       to_date,
     );
 
-    // 🔹 TOTAL INCOME (sales)
+    // 🔥 UPDATED: TOTAL INCOME
     const incomeQuery = this.applyDateFilter(
-      this.supabase.from('transactions')
+      this.supabase
+        .from('transactions')
         .select('amount')
-        .eq('type', 'sale'),
+        .in('type', ['sale', 'supplier_return_refund', 'cash_in']),
       from_date,
       to_date,
     );
 
-    // 🔹 TOTAL EXPENSES
+    // 🔥 UPDATED: TOTAL EXPENSES
     const expenseQuery = this.applyDateFilter(
-      this.supabase.from('transactions')
+      this.supabase
+        .from('transactions')
         .select('amount')
-        .in('type', ['supplier_purchase', 'cash_out']),
+        .in('type', ['sale_return', 'supplier_purchase', 'cash_out']),
       from_date,
       to_date,
     );
@@ -140,7 +148,7 @@ export class DashboardService {
     if (salesAgg.error) throw new Error(salesAgg.error.message);
 
     // 🔥 PROCESS SALES AGGREGATION
-    const itemMap = {};
+    const itemMap: any = {};
 
     for (const row of salesAgg.data || []) {
       const item = row.stock_batches?.items;
@@ -168,13 +176,13 @@ export class DashboardService {
 
     // 🔥 TOTAL INCOME
     const totalIncome = (incomeRes.data || []).reduce(
-      (sum, i) => sum + Number(i.amount),
+      (sum: number, i: any) => sum + Number(i.amount),
       0,
     );
 
     // 🔥 TOTAL EXPENSES
     const totalExpenses = (expenseRes.data || []).reduce(
-      (sum, i) => sum + Number(i.amount),
+      (sum: number, i: any) => sum + Number(i.amount),
       0,
     );
 
