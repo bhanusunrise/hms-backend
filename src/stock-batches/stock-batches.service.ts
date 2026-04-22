@@ -57,16 +57,33 @@ export class StockBatchesService {
     return data;
   }
 
-  // 📤 SELL STOCK (existing)
+  // 📤 SELL STOCK
   async sellStockFIFO(params: {
     item_id: number;
     location_id: number;
     quantity: number;
   }) {
-    return this.reduceStockFIFO(params); // reuse logic
+    return this.reduceStockFIFO(params);
   }
 
-  // ✅ NEW: GROUP BY SELLING PRICE
+  // 🔥 NEW: GET STOCK BY BARCODE
+  async getStockByBarcode(barcode: string, location_id?: number) {
+    // 1️⃣ Find item
+    const { data: item, error: itemError } = await this.supabase
+      .from('items')
+      .select('id')
+      .eq('barcode', barcode)
+      .single();
+
+    if (itemError || !item) {
+      throw new Error('Item not found for this barcode');
+    }
+
+    // 2️⃣ Reuse existing logic
+    return this.getAvailableBatches(item.id, location_id);
+  }
+
+  // ✅ GROUP BY SELLING PRICE
   async getGroupedBatchesByPrice(
     item_id: number,
     location_id?: number,
@@ -85,10 +102,8 @@ export class StockBatchesService {
     const { data, error } = await query;
 
     if (error) throw new Error(error.message);
-
     if (!data) return [];
 
-    // 🔥 Grouping logic
     const groupedMap: Record<string, any> = {};
 
     for (const batch of data) {
@@ -109,7 +124,7 @@ export class StockBatchesService {
     return Object.values(groupedMap);
   }
 
-  // ✅ NEW: REDUCE STOCK FIFO (NO SALES LOGIC)
+  // ✅ REDUCE STOCK FIFO
   async reduceStockFIFO(params: {
     item_id: number;
     location_id: number;
@@ -160,7 +175,6 @@ export class StockBatchesService {
       throw new Error('Insufficient stock');
     }
 
-    // ✅ Update inventory ONLY (no sales logic)
     const { error: rpcError } = await this.supabase.rpc(
       'decrement_inventory',
       {

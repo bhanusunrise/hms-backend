@@ -5,6 +5,7 @@ import {
   Post,
   Put,
   Query,
+  Param,
   UseGuards,
 } from '@nestjs/common';
 import { StockBatchesService } from './stock-batches.service';
@@ -42,6 +43,18 @@ export class StockBatchesController {
     },
   ) {
     return this.service.sellStockFIFO(body);
+  }
+
+  // 🔥 NEW: GET STOCK BY BARCODE
+  @Get('barcode/:barcode')
+  getByBarcode(
+    @Param('barcode') barcode: string,
+    @Query('location_id') location_id?: string,
+  ) {
+    return this.service.getStockByBarcode(
+      barcode,
+      location_id ? Number(location_id) : undefined,
+    );
   }
 
   // ✅ NEW: Grouped stock by selling price
