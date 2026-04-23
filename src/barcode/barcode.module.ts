@@ -4,8 +4,8 @@ import { BarcodeService } from './barcode.service';
 import { SupabaseModule } from 'src/supabase/supabase.module';
 
 @Module({
- imports : [SupabaseModule],
-controllers: [BarcodeController],
-providers: [BarcodeService],
+  imports: [SupabaseModule],
+  controllers: [BarcodeController],
+  providers: [BarcodeService],
 })
 export class BarcodeModule {}

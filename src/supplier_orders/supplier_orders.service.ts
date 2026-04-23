@@ -2,11 +2,9 @@ import { Injectable, Inject } from '@nestjs/common';
 
 @Injectable()
 export class SupplierOrdersService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
-  // 🔥 Resolve item_id from either item_id OR barcode
+  // Resolve item_id from either item_id OR barcode
   private async resolveItemId(item: any): Promise<number> {
     if (item.item_id) return item.item_id;
 
@@ -27,11 +25,11 @@ export class SupplierOrdersService {
     throw new Error('Either item_id or barcode must be provided');
   }
 
-  // 🔹 CREATE ORDER
+  // CREATE ORDER
   async createSupplierOrder(dto: any) {
     const { supplier_id, ordered_data, expected_date, items } = dto;
 
-    // 🔸 Create order
+    // Create order
     const { data: order, error: orderError } = await this.supabase
       .from('supplier_orders')
       .insert({
@@ -52,7 +50,7 @@ export class SupplierOrdersService {
       quantity: any;
     }> = [];
 
-    // 🔥 Correct loop usage
+    // Correct loop usage
     for (const item of items) {
       const resolvedItemId = await this.resolveItemId(item);
 
@@ -64,7 +62,7 @@ export class SupplierOrdersService {
       });
     }
 
-    // 🔸 Insert items
+    // Insert items
     const { error: itemsError } = await this.supabase
       .from('supplier_order_items')
       .insert(orderItems);
@@ -74,11 +72,11 @@ export class SupplierOrdersService {
     return order;
   }
 
-  // 🔹 UPDATE ORDER
+  // UPDATE ORDER
   async updateSupplierOrder(id: number, dto: any) {
     const { items, ...rest } = dto;
 
-    // 🔸 Update order fields
+    // Update order fields
     const { error: orderError } = await this.supabase
       .from('supplier_orders')
       .update(rest)
@@ -86,7 +84,7 @@ export class SupplierOrdersService {
 
     if (orderError) throw new Error(orderError.message);
 
-    // 🔸 Replace items if provided
+    // Replace items if provided
     if (items) {
       // delete old
       const { error: deleteError } = await this.supabase
@@ -124,7 +122,7 @@ export class SupplierOrdersService {
     return { success: true };
   }
 
-  // 🔹 FETCH ORDERS
+  // FETCH ORDERS
   async fetchSupplierOrders(query: any) {
     const {
       q,
@@ -134,10 +132,8 @@ export class SupplierOrdersService {
       order_dir = 'desc',
     } = query;
 
-    let request = this.supabase
-      .from('supplier_orders')
-      .select(
-        `
+    let request = this.supabase.from('supplier_orders').select(
+      `
         id,
         supplier_id,
         ordered_data,
@@ -149,8 +145,8 @@ export class SupplierOrdersService {
           name
         )
       `,
-        { count: 'exact' },
-      );
+      { count: 'exact' },
+    );
 
     if (q) {
       request = request.or(`status.ilike.%${q}%`);
@@ -172,7 +168,7 @@ export class SupplierOrdersService {
     };
   }
 
-  // 🔹 GET SINGLE ORDER
+  // GET SINGLE ORDER
   async getSupplierOrderById(id: number) {
     const { data, error } = await this.supabase
       .from('supplier_orders')
@@ -209,7 +205,7 @@ export class SupplierOrdersService {
     return data;
   }
 
-  // 🔹 DELETE ORDER
+  // DELETE ORDER
   async deleteSupplierOrder(id: number) {
     const { error } = await this.supabase
       .from('supplier_orders')
@@ -223,13 +219,9 @@ export class SupplierOrdersService {
     };
   }
 
-  // 🔹 PAY ORDER
-  async paySupplierOrder(
-    orderId: number,
-    account_id: number,
-    amount: number,
-  ) {
-    // 🔸 get order
+  // PAY ORDER
+  async paySupplierOrder(orderId: number, account_id: number, amount: number) {
+    // get order
     const { data: order, error: orderError } = await this.supabase
       .from('supplier_orders')
       .select('id, total_amount, paid_amount')
@@ -244,21 +236,18 @@ export class SupplierOrdersService {
       throw new Error('Payment exceeds total amount');
     }
 
-    // 🔸 insert transaction
-    const { error: txError } = await this.supabase
-      .from('transactions')
-      .insert({
-        supplier_order_id: orderId,
-        account_id,
-        amount,
-        type: 'debit',
-      });
+    // insert transaction
+    const { error: txError } = await this.supabase.from('transactions').insert({
+      supplier_order_id: orderId,
+      account_id,
+      amount,
+      type: 'debit',
+    });
 
     if (txError) throw new Error(txError.message);
 
-    // 🔸 update order
-    const status =
-      newPaid === order.total_amount ? 'paid' : 'partial';
+    // update order
+    const status = newPaid === order.total_amount ? 'paid' : 'partial';
 
     const { error: updateError } = await this.supabase
       .from('supplier_orders')
@@ -273,7 +262,7 @@ export class SupplierOrdersService {
     return { success: true };
   }
 
-  // 🔹 GET PAYMENTS
+  // GET PAYMENTS
   async getSupplierOrderPayments(orderId: number) {
     const { data, error } = await this.supabase
       .from('transactions')

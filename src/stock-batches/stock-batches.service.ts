@@ -8,7 +8,7 @@ export class StockBatchesService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  // 📥 ADD STOCK
+  // Required for OTP-based authentication flow STOCK
   async addStockBatch(params: {
     item_id: number;
     location_id: number;
@@ -43,21 +43,18 @@ export class StockBatchesService {
 
     if (error) throw new Error(error.message);
 
-    const { error: rpcError } = await this.supabase.rpc(
-      'increment_inventory',
-      {
-        item_id_param: item_id,
-        location_id_param: location_id,
-        qty: quantity,
-      },
-    );
+    const { error: rpcError } = await this.supabase.rpc('increment_inventory', {
+      item_id_param: item_id,
+      location_id_param: location_id,
+      qty: quantity,
+    });
 
     if (rpcError) throw new Error(rpcError.message);
 
     return data;
   }
 
-  // 📤 SELL STOCK
+  // SELL STOCK
   async sellStockFIFO(params: {
     item_id: number;
     location_id: number;
@@ -66,9 +63,9 @@ export class StockBatchesService {
     return this.reduceStockFIFO(params);
   }
 
-  // 🔥 NEW: GET STOCK BY BARCODE
+  // GET STOCK BY BARCODE
   async getStockByBarcode(barcode: string, location_id?: number) {
-    // 1️⃣ Find item
+    // Find item
     const { data: item, error: itemError } = await this.supabase
       .from('items')
       .select('id')
@@ -79,15 +76,12 @@ export class StockBatchesService {
       throw new Error('Item not found for this barcode');
     }
 
-    // 2️⃣ Reuse existing logic
+    // Reuse existing logic
     return this.getAvailableBatches(item.id, location_id);
   }
 
-  // ✅ GROUP BY SELLING PRICE
-  async getGroupedBatchesByPrice(
-    item_id: number,
-    location_id?: number,
-  ) {
+  // GROUP BY SELLING PRICE
+  async getGroupedBatchesByPrice(item_id: number, location_id?: number) {
     let query = this.supabase
       .from('stock_batches')
       .select('*')
@@ -124,7 +118,7 @@ export class StockBatchesService {
     return Object.values(groupedMap);
   }
 
-  // ✅ REDUCE STOCK FIFO
+  // REDUCE STOCK FIFO
   async reduceStockFIFO(params: {
     item_id: number;
     location_id: number;
@@ -175,14 +169,11 @@ export class StockBatchesService {
       throw new Error('Insufficient stock');
     }
 
-    const { error: rpcError } = await this.supabase.rpc(
-      'decrement_inventory',
-      {
-        item_id_param: item_id,
-        location_id_param: location_id,
-        qty: quantity,
-      },
-    );
+    const { error: rpcError } = await this.supabase.rpc('decrement_inventory', {
+      item_id_param: item_id,
+      location_id_param: location_id,
+      qty: quantity,
+    });
 
     if (rpcError) throw new Error(rpcError.message);
 
@@ -192,7 +183,7 @@ export class StockBatchesService {
     };
   }
 
-  // Existing
+  // Base listing endpoint retained for backward compatibility
   async getAvailableBatches(item_id?: number, location_id?: number) {
     let query = this.supabase
       .from('stock_batches')

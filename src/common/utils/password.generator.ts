@@ -5,8 +5,9 @@ export function generatePassword(): string {
   const symbols = '!@#$%^&*';
 
   function pick(str: string, count: number) {
-    return Array.from({ length: count }, () =>
-      str[Math.floor(Math.random() * str.length)],
+    return Array.from(
+      { length: count },
+      () => str[Math.floor(Math.random() * str.length)],
     );
   }
 
@@ -20,10 +21,7 @@ export function generatePassword(): string {
   // Shuffle
   for (let i = passwordArray.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [passwordArray[i], passwordArray[j]] = [
-      passwordArray[j],
-      passwordArray[i],
-    ];
+    [passwordArray[i], passwordArray[j]] = [passwordArray[j], passwordArray[i]];
   }
 
   return passwordArray.join('');

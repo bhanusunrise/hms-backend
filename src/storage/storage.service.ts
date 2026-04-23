@@ -9,10 +9,7 @@ export class StorageService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  async uploadFile(
-    bucket: string,
-    file: Express.Multer.File,
-  ) {
+  async uploadFile(bucket: string, file: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('File is required');
     }
@@ -42,9 +39,7 @@ export class StorageService {
   }
 
   getPublicUrl(bucket: string, path: string) {
-    const { data } = this.supabase.storage
-      .from(bucket)
-      .getPublicUrl(path);
+    const { data } = this.supabase.storage.from(bucket).getPublicUrl(path);
 
     return data.publicUrl;
   }

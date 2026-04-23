@@ -9,7 +9,9 @@ describe('SupplierReturnsController', () => {
       controllers: [SupplierReturnsController],
     }).compile();
 
-    controller = module.get<SupplierReturnsController>(SupplierReturnsController);
+    controller = module.get<SupplierReturnsController>(
+      SupplierReturnsController,
+    );
   });
 
   it('should be defined', () => {

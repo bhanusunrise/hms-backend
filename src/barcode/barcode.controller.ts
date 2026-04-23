@@ -15,14 +15,14 @@ import { BarcodeService } from './barcode.service';
 export class BarcodeController {
   constructor(private readonly barcodeService: BarcodeService) {}
 
-  // 🔹 MOBILE → SEND SCAN
+  // MOBILE → SEND SCAN
   @Post('scan')
   async scan(@Req() req: any, @Body() body: { value: string }) {
     const userId = req.user.userId;
     return this.barcodeService.handleScan(userId, body.value);
   }
 
-  // 🔥 FRONTEND → GET LATEST SCAN
+  // FRONTEND → GET LATEST SCAN
   @Get('latest')
   async getLatest(@Req() req: any) {
     const userId = req.user.userId;
@@ -33,7 +33,7 @@ export class BarcodeController {
     };
   }
 
-  // 🔥 OPTIONAL → CLEAR AFTER USE
+  // OPTIONAL → CLEAR AFTER USE
   @Delete('clear')
   async clear(@Req() req: any) {
     const userId = req.user.userId;

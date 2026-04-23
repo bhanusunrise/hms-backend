@@ -20,48 +20,44 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 export class SupplierReturnsController {
   constructor(private readonly service: SupplierReturnsService) {}
 
-
   @Roles('admin')
-@Post(':id/refund')
-refund(
-  @Param('id') id: string,
-  @Body() body: { amount: number; account_id?: number }
-) {
-  return this.service.refundSupplierReturn(
-    Number(id),
-    body
-  );
-}
+  @Post(':id/refund')
+  refund(
+    @Param('id') id: string,
+    @Body() body: { amount: number; account_id?: number },
+  ) {
+    return this.service.refundSupplierReturn(Number(id), body);
+  }
 
-  // 🔹 CREATE
+  // CREATE
   @Roles('admin')
   @Post()
   create(@Body() dto: CreateSupplierReturnDto, @Req() req: any) {
     return this.service.createSupplierReturn(dto, req.user);
   }
 
-  // 🔹 GET ALL (admin only)
+  // GET ALL (admin only)
   @Roles('admin')
   @Get()
   findAll() {
     return this.service.getAllSupplierReturns();
   }
 
-  // 🔹 GET ITEMS
+  // GET ITEMS
   @Roles('admin')
   @Get(':id/items')
   findItems(@Param('id') id: number) {
     return this.service.getSupplierReturnItems(Number(id));
   }
 
-  // 🔥 APPROVE
+  // APPROVE
   @Roles('admin')
   @Patch(':id/approve')
   approve(@Param('id') id: number) {
     return this.service.approveSupplierReturn(Number(id));
   }
 
-  // 🔥 DELETE
+  // DELETE
   @Roles('admin')
   @Delete(':id')
   remove(@Param('id') id: number) {
@@ -71,6 +67,6 @@ refund(
   @Roles('admin')
   @Get(':id/transactions')
   getTransactions(@Param('id') id: string) {
-  return this.service.getSupplierReturnTransactions(Number(id));
-}
+    return this.service.getSupplierReturnTransactions(Number(id));
+  }
 }

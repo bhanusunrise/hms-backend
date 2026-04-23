@@ -5,7 +5,7 @@ export class BarcodeService {
   private barcodeStore = new Map<number, string>();
 
   handleScan(userId: number, value: string) {
-    // 🔥 overwrite previous barcode
+    // overwrite previous barcode
     this.barcodeStore.set(userId, value);
 
     // ⏱ auto delete after 60 seconds
@@ -18,12 +18,12 @@ export class BarcodeService {
     return { success: true, value };
   }
 
-  // 🔥 NEW → get latest barcode
+  // → get latest barcode
   getLatest(userId: number) {
     return this.barcodeStore.get(userId) || null;
   }
 
-  // 🔥 OPTIONAL → clear after frontend consumes
+  // OPTIONAL → clear after frontend consumes
   clear(userId: number) {
     this.barcodeStore.delete(userId);
   }

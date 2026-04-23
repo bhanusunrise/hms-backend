@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
-import { AuthService } from '../auth/auth.service'; // ✅ IMPORT
+import { AuthService } from '../auth/auth.service'; // Kept for planned token-flow consolidation.
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 import { Public } from 'src/auth/decorators/public.decorator';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
@@ -25,7 +25,7 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 export class UsersController {
   constructor(
     private usersService: UsersService,
-    //private authService: AuthService, // ✅ INJECT
+    // private authService: AuthService, // Reserved for controller-level auth orchestration if needed.
   ) {}
 
   @Roles('admin')
@@ -34,7 +34,7 @@ export class UsersController {
     return this.usersService.createUser(body);
   }
 
-    @Get('me')
+  @Get('me')
   @UseGuards(JwtGuard)
   async getMe(@Req() req: any) {
     const userId = Number(req.user?.userId);
@@ -44,7 +44,7 @@ export class UsersController {
     return user;
   }
 
-  // 🔥 LOGIN (STEP 1)
+  // Step 1 of login: validate credentials and send OTP.
   @Public()
   @Post('login')
   login(@Body() body: { email: string; password: string }) {
@@ -53,32 +53,29 @@ export class UsersController {
 
   @Public()
   @Post('verify-login-otp')
-async verifyLoginOtp(
-  @Body() body: { email: string; otp: string },
-  @Res() res: any,
-) {
-  const result = await this.usersService.verifyLoginOtp(
-    body.email,
-    body.otp,
-  );
+  async verifyLoginOtp(
+    @Body() body: { email: string; otp: string },
+    @Res() res: any,
+  ) {
+    const result = await this.usersService.verifyLoginOtp(body.email, body.otp);
 
-  // 🍪 set cookie
-  res.cookie('refreshToken', result.refreshToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    path: '/auth/refresh',
-  });
+    // set cookie
+    res.cookie('refreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      path: '/auth/refresh',
+    });
 
-  return res.json({
-    message: result.message,
-    accessToken: result.accessToken,
-    refreshToken: result.refreshToken, // 🔥 ADD THIS
-    user: result.user,
-  });
-}
+    return res.json({
+      message: result.message,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken, // Exposed so web clients can keep non-cookie session state if needed.
+      user: result.user,
+    });
+  }
 
-  // 🔹 PASSWORD RESET FLOW
+  // PASSWORD RESET FLOW
   @Public()
   @Post('request-password-reset')
   requestReset(@Body() body: { email: string }) {
@@ -93,16 +90,11 @@ async verifyLoginOtp(
 
   @Public()
   @Post('reset-password')
-  resetPassword(
-    @Body() body: { email: string; newPassword: string },
-  ) {
-    return this.usersService.resetPassword(
-      body.email,
-      body.newPassword,
-    );
+  resetPassword(@Body() body: { email: string; newPassword: string }) {
+    return this.usersService.resetPassword(body.email, body.newPassword);
   }
 
-  // 🔥 UPLOAD PROFILE PICTURE
+  // UPLOAD PROFILE PICTURE
   @Post(':id/upload-profile-picture')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -130,12 +122,10 @@ async verifyLoginOtp(
     return this.usersService.getUsers();
   }
 
-
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.usersService.getUserById(Number(id));
   }
-
 
   @Put(':id')
   update(@Param('id') id: string, @Body() body: any) {
@@ -149,11 +139,8 @@ async verifyLoginOtp(
   }
 
   @Put('profile')
-updateProfile(
-  @Req() req: any,
-  @Body() body: { name?: string },
-) {
-  console.log(req.user); // ✅ DEBUG
-  return this.usersService.updateProfile(req.user.id, body);
-}
+  updateProfile(@Req() req: any, @Body() body: { name?: string }) {
+    console.log(req.user); // DEBUG
+    return this.usersService.updateProfile(req.user.id, body);
+  }
 }

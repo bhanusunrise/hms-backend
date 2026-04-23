@@ -14,13 +14,10 @@ export class JwtGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     // 🔓 1. Check if route is public
-    const isPublic = this.reflector.getAllAndOverride<boolean>(
-      IS_PUBLIC_KEY,
-      [
-        context.getHandler(),
-        context.getClass(),
-      ],
-    );
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     if (isPublic) {
       return true; // ✅ skip guard
@@ -43,16 +40,15 @@ export class JwtGuard implements CanActivate {
     try {
       const decoded: any = verifyAccessToken(token);
 
-request.user = {
-  userId: Number(decoded.userId), // 🔥 enforce number
-  role: decoded.role,
-};
+      request.user = {
+        userId: Number(decoded.userId), // 🔥 enforce number
+        role: decoded.role,
+      };
 
-    console.log('Decoded JWT:', request.user); // 🔍 debug log
+      console.log('Decoded JWT:', request.user); // 🔍 debug log
 
       return true;
     } catch (err) {
-      
       throw new UnauthorizedException('Invalid or expired token');
     }
   }

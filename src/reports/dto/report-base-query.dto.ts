@@ -1,6 +1,6 @@
 export class ReportBaseQueryDto {
   from_date?: string; // ISO
-  to_date?: string;   // ISO
+  to_date?: string; // ISO
   limit?: number;
   offset?: number;
 

@@ -15,7 +15,7 @@ export class MailService {
   }
 
   private async send(to: string, subject: string, html: string) {
-    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    const res = await fetch('https://api.brevo.com/v/smtp/email', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -40,19 +40,19 @@ export class MailService {
     return res.json();
   }
 
-  // 🔹 OTP EMAIL
+  // OTP EMAIL
   async sendOtpEmail(to: string, otp: string) {
     const { subject, html } = otpTemplate(otp);
     return this.send(to, subject, html);
   }
 
-  // 🔹 WELCOME EMAIL
+  // WELCOME EMAIL
   async sendWelcomeEmail(to: string, name: string) {
     const { subject, html } = welcomeTemplate(name);
     return this.send(to, subject, html);
   }
 
-  // 🔹 PASSWORD EMAIL
+  // PASSWORD EMAIL
   async sendPasswordEmail(to: string, name: string, password: string) {
     const { subject, html } = passwordTemplate(name, password);
     return this.send(to, subject, html);

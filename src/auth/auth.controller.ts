@@ -12,24 +12,24 @@ import { AuthService } from './auth.service';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  // 🔄 REFRESH
+  // REFRESH
   @Post('refresh')
-async refresh(@Req() req: any, @Body() body: any, @Res() res: any) {
-  const cookieToken = req.cookies?.refreshToken;
-  const bodyToken = body?.refreshToken;
+  async refresh(@Req() req: any, @Body() body: any, @Res() res: any) {
+    const cookieToken = req.cookies?.refreshToken;
+    const bodyToken = body?.refreshToken;
 
-  const token = cookieToken || bodyToken;
+    const token = cookieToken || bodyToken;
 
-  if (!token) {
-    throw new UnauthorizedException('No refresh token');
+    if (!token) {
+      throw new UnauthorizedException('No refresh token');
+    }
+
+    const { accessToken } = await this.authService.refreshToken(token);
+
+    return res.json({ accessToken });
   }
 
-  const { accessToken } = await this.authService.refreshToken(token);
-
-  return res.json({ accessToken });
-}
-
-  // 🚪 LOGOUT
+  // LOGOUT
   @Post('logout')
   async logout(@Req() req: any, @Res() res: any) {
     const token = req.cookies?.refreshToken;
@@ -44,21 +44,20 @@ async refresh(@Req() req: any, @Body() body: any, @Res() res: any) {
   }
 
   @Post('verify-otp')
-async verifyOtp(@Req() req: any, @Res() res: any) {
-  const user = req.user; // however you get user
+  async verifyOtp(@Req() req: any, @Res() res: any) {
+    const user = req.user; // however you get user
 
-  const { accessToken, refreshToken } =
-    await this.authService.loginAfterOtp(user);
+    const { accessToken, refreshToken } =
+      await this.authService.loginAfterOtp(user);
 
-  // 🔥 SET COOKIE HERE
-  res.cookie('refreshToken', refreshToken, {
-    httpOnly: true,
-    secure: true, // ⚠️ change to true in production (HTTPS)
-    sameSite: 'none', // or 'none' if different origin
-    path: '/', // important
-  });
+    // SET COOKIE HERE
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: true, // change to true in production (HTTPS)
+      sameSite: 'none', // or 'none' if different origin
+      path: '/', // important
+    });
 
-  return res.json({ accessToken });
-}
-  
+    return res.json({ accessToken });
+  }
 }

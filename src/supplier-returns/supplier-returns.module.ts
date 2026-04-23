@@ -6,6 +6,6 @@ import { SupabaseModule } from 'src/supabase/supabase.module';
 @Module({
   imports: [SupabaseModule],
   controllers: [SupplierReturnsController],
-  providers: [SupplierReturnsService]
+  providers: [SupplierReturnsService],
 })
 export class SupplierReturnsModule {}

@@ -2,9 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class DashboardService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
   private applyDateFilter(query: any, from?: string, to?: string) {
     if (from) query = query.gte('created_at', from);
@@ -15,7 +13,7 @@ export class DashboardService {
   async getDashboard(query: any) {
     const { from_date, to_date, limit = 5 } = query;
 
-    // 🔹 TOTAL ORDERS
+    // TOTAL ORDERS
     const totalOrdersQuery = this.applyDateFilter(
       this.supabase
         .from('supplier_orders')
@@ -24,7 +22,7 @@ export class DashboardService {
       to_date,
     );
 
-    // 🔹 TOTAL SUPPLIER RETURNS
+    // TOTAL SUPPLIER RETURNS
     const supplierReturnsQuery = this.applyDateFilter(
       this.supabase
         .from('supplier_returns')
@@ -33,16 +31,14 @@ export class DashboardService {
       to_date,
     );
 
-    // 🔹 TOTAL BILL RETURNS
+    // TOTAL BILL RETURNS
     const billReturnsQuery = this.applyDateFilter(
-      this.supabase
-        .from('returns')
-        .select('*', { count: 'exact', head: true }),
+      this.supabase.from('returns').select('*', { count: 'exact', head: true }),
       from_date,
       to_date,
     );
 
-    // 🔥 UPDATED: TOTAL INCOME
+    // UPDATED: TOTAL INCOME
     const incomeQuery = this.applyDateFilter(
       this.supabase
         .from('transactions')
@@ -52,7 +48,7 @@ export class DashboardService {
       to_date,
     );
 
-    // 🔥 UPDATED: TOTAL EXPENSES
+    // UPDATED: TOTAL EXPENSES
     const expenseQuery = this.applyDateFilter(
       this.supabase
         .from('transactions')
@@ -62,15 +58,16 @@ export class DashboardService {
       to_date,
     );
 
-    // 🔹 ACTIVE ACCOUNTS
+    // ACTIVE ACCOUNTS
     const accountsQuery = this.supabase
       .from('accounts')
       .select('*', { count: 'exact', head: true });
 
-    // 🔹 RECENT BILLS
+    // RECENT BILLS
     const recentBillsQuery = this.supabase
       .from('sales')
-      .select(`
+      .select(
+        `
         *,
         sale_items (
           *,
@@ -79,40 +76,43 @@ export class DashboardService {
             items (*)
           )
         )
-      `)
+      `,
+      )
       .order('created_at', { ascending: false })
       .limit(limit);
 
-    // 🔹 RECENT SUPPLIER RETURNS
+    // RECENT SUPPLIER RETURNS
     const recentSupplierReturnsQuery = this.supabase
       .from('supplier_returns')
-      .select(`
+      .select(
+        `
         *,
         supplier_return_items (
           *,
           items (*)
         )
-      `)
+      `,
+      )
       .order('created_at', { ascending: false })
       .limit(limit);
 
-    // 🔹 RECENT BILL RETURNS
+    // RECENT BILL RETURNS
     const recentReturnsQuery = this.supabase
       .from('returns')
-      .select(`
+      .select(
+        `
         *,
         return_items (
           *,
           items (*)
         )
-      `)
+      `,
+      )
       .order('created_at', { ascending: false })
       .limit(limit);
 
-    // 🔹 MOST / LEAST SOLD ITEMS
-    const salesAggQuery = this.supabase
-      .from('sale_items')
-      .select(`
+    // MOST / LEAST SOLD ITEMS
+    const salesAggQuery = this.supabase.from('sale_items').select(`
         quantity,
         stock_batches (
           item_id,
@@ -120,7 +120,7 @@ export class DashboardService {
         )
       `);
 
-    // 🔥 EXECUTE ALL IN PARALLEL
+    // EXECUTE ALL IN PARALLEL
     const [
       totalOrders,
       supplierReturns,
@@ -147,7 +147,7 @@ export class DashboardService {
 
     if (salesAgg.error) throw new Error(salesAgg.error.message);
 
-    // 🔥 PROCESS SALES AGGREGATION
+    // PROCESS SALES AGGREGATION
     const itemMap: any = {};
 
     for (const row of salesAgg.data || []) {
@@ -174,13 +174,13 @@ export class DashboardService {
     const mostSold = itemsArray.slice(0, 5);
     const leastSold = itemsArray.slice(-5);
 
-    // 🔥 TOTAL INCOME
+    // TOTAL INCOME
     const totalIncome = (incomeRes.data || []).reduce(
       (sum: number, i: any) => sum + Number(i.amount),
       0,
     );
 
-    // 🔥 TOTAL EXPENSES
+    // TOTAL EXPENSES
     const totalExpenses = (expenseRes.data || []).reduce(
       (sum: number, i: any) => sum + Number(i.amount),
       0,

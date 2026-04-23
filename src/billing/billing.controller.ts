@@ -16,31 +16,31 @@ import { JwtGuard } from 'src/auth/guards/jwt.guard';
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}
 
-  // 🔥 CREATE SALE (FULL PAYMENT)
+  // CREATE SALE (FULL PAYMENT)
   @Post('create')
   create(@Body() dto: CreateSaleDto) {
     return this.billingService.createSale(dto);
   }
 
-  // 🔹 GET ALL SALES
+  // GET ALL SALES
   @Get()
   findAll() {
     return this.billingService.getSales();
   }
 
-  // 🔹 GET SINGLE SALE
+  // GET SINGLE SALE
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.billingService.getSaleById(Number(id));
   }
 
-  // 🔥 GET SALE TRANSACTIONS (NEW)
+  // GET SALE TRANSACTIONS ()
   @Get(':id/transactions')
   getTransactions(@Param('id') id: string) {
     return this.billingService.getSaleTransactions(Number(id));
   }
 
-  // 🔹 DELETE SALE
+  // DELETE SALE
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.billingService.deleteSale(Number(id));

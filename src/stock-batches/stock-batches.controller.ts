@@ -16,7 +16,7 @@ import { JwtGuard } from 'src/auth/guards/jwt.guard';
 export class StockBatchesController {
   constructor(private readonly service: StockBatchesService) {}
 
-  // 📥 Add stock (create batch)
+  // Add stock (create batch)
   @Post('add')
   addStock(
     @Body()
@@ -32,7 +32,7 @@ export class StockBatchesController {
     return this.service.addStockBatch(body);
   }
 
-  // 📤 Sell stock (FIFO - existing)
+  // Sell stock (FIFO - existing)
   @Post('sell')
   sellStock(
     @Body()
@@ -45,7 +45,7 @@ export class StockBatchesController {
     return this.service.sellStockFIFO(body);
   }
 
-  // 🔥 NEW: GET STOCK BY BARCODE
+  // GET STOCK BY BARCODE
   @Get('barcode/:barcode')
   getByBarcode(
     @Param('barcode') barcode: string,
@@ -57,7 +57,7 @@ export class StockBatchesController {
     );
   }
 
-  // ✅ NEW: Grouped stock by selling price
+  // Grouped stock by selling price
   @Get('grouped')
   getGroupedStocks(
     @Query('item_id') item_id: string,
@@ -73,7 +73,7 @@ export class StockBatchesController {
     );
   }
 
-  // ✅ NEW: Reduce stock FIFO (no sales logic)
+  // Reduce stock FIFO (no sales logic)
   @Put('reduce')
   reduceStock(
     @Body()
@@ -86,7 +86,7 @@ export class StockBatchesController {
     return this.service.reduceStockFIFO(body);
   }
 
-  // Existing
+  // Base listing endpoint retained for backward compatibility
   @Get()
   getAvailable(
     @Query('item_id') item_id?: string,

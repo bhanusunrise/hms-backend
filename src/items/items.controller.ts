@@ -27,7 +27,7 @@ export class ItemsController {
     return this.itemsService.fetchItems(query);
   }
 
-  // 🔥 GET BY BARCODE (place BEFORE :id route to avoid conflict)
+  // GET BY BARCODE (place BEFORE :id route to avoid conflict)
   @Get('barcode/:barcode')
   getByBarcode(@Param('barcode') barcode: string) {
     return this.itemsService.getItemByBarcode(barcode);

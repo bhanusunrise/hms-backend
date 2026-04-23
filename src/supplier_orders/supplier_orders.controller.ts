@@ -24,10 +24,7 @@ export class SupplierOrdersController {
   }
 
   @Put(':id')
-  update(
-    @Param('id') id: string,
-    @Body() dto: any,
-  ) {
+  update(@Param('id') id: string, @Body() dto: any) {
     return this.service.updateSupplierOrder(Number(id), dto);
   }
 
@@ -47,19 +44,19 @@ export class SupplierOrdersController {
   }
 
   @Post(':id/pay')
-pay(
-  @Param('id') id: string,
-  @Body() body: { account_id: number; amount: number },
-) {
-  return this.service.paySupplierOrder(
-    Number(id),
-    body.account_id,
-    body.amount,
-  );
-}
+  pay(
+    @Param('id') id: string,
+    @Body() body: { account_id: number; amount: number },
+  ) {
+    return this.service.paySupplierOrder(
+      Number(id),
+      body.account_id,
+      body.amount,
+    );
+  }
 
-@Get(':id/payments')
-getPayments(@Param('id') id: string) {
-  return this.service.getSupplierOrderPayments(Number(id));
-}
+  @Get(':id/payments')
+  getPayments(@Param('id') id: string) {
+    return this.service.getSupplierOrderPayments(Number(id));
+  }
 }

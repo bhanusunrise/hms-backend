@@ -17,31 +17,31 @@ import { JwtGuard } from 'src/auth/guards/jwt.guard';
 export class UnitsController {
   constructor(private unitsService: UnitsService) {}
 
-  // 🔹 CREATE
+  // CREATE
   @Post()
   create(@Body() body: any) {
     return this.unitsService.createUnit(body);
   }
 
-  // 🔹 FETCH (list with filters)
+  // FETCH (list with filters)
   @Get()
   fetch(@Query() query: any) {
     return this.unitsService.fetchUnits(query);
   }
 
-  // 🔹 GET ONE
+  // GET ONE
   @Get(':id')
   getOne(@Param('id') id: string) {
     return this.unitsService.getUnitById(Number(id));
   }
 
-  // 🔹 UPDATE
+  // UPDATE
   @Put(':id')
   update(@Param('id') id: string, @Body() body: any) {
     return this.unitsService.updateUnit(Number(id), body);
   }
 
-  // 🔹 DELETE
+  // DELETE
   @Delete()
   delete(@Body() body: any) {
     return this.unitsService.deleteUnit(body);

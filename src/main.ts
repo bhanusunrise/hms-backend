@@ -3,7 +3,6 @@ import { AppModule } from './app.module';
 import * as express from 'express';
 import cookieParser from 'cookie-parser';
 
-
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
@@ -13,7 +12,10 @@ async function bootstrap() {
 
   // 🔥 CRITICAL FIX (put BEFORE enableCors)
   app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', 'https://hardwarebuddy.vercel.app');
+    res.header(
+      'Access-Control-Allow-Origin',
+      'https://hardwarebuddy.vercel.app',
+    );
     res.header('Access-Control-Allow-Credentials', 'true');
     res.header(
       'Access-Control-Allow-Headers',

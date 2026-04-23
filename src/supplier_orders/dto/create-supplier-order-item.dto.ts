@@ -5,7 +5,7 @@ export class CreateSupplierOrderItemDto {
   @IsNumber()
   item_id?: number;
 
-  // 🔥 NEW (optional barcode support)
+  // (optional barcode support)
   @IsOptional()
   @IsString()
   barcode?: string;

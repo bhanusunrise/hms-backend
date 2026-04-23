@@ -17,13 +17,13 @@ import { JwtGuard } from 'src/auth/guards/jwt.guard';
 export class LocationsController {
   constructor(private readonly service: LocationsService) {}
 
-  // 🔹 CREATE
+  // CREATE
   @Post()
   create(@Body() body: { name: string; description?: string }) {
     return this.service.create(body.name, body.description);
   }
 
-  // 🔹 FETCH ALL
+  // FETCH ALL
   @Get()
   findAll(
     @Query('q') q?: string,
@@ -41,13 +41,13 @@ export class LocationsController {
     });
   }
 
-  // 🔹 GET ONE
+  // GET ONE
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.service.findOne(Number(id));
   }
 
-  // 🔹 UPDATE
+  // UPDATE
   @Put(':id')
   update(
     @Param('id') id: string,
@@ -57,7 +57,7 @@ export class LocationsController {
     return this.service.update(Number(id), body);
   }
 
-  // 🔹 DELETE
+  // DELETE
   @Delete()
   delete(@Body() body: { id?: number; ids?: number[] }) {
     return this.service.delete(body);

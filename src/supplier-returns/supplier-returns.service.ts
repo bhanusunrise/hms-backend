@@ -9,7 +9,7 @@ export class SupplierReturnsService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  // 🔹 CREATE
+  // CREATE
   async createSupplierReturn(dto: CreateSupplierReturnDto, user: any) {
     const { items, ...data } = dto;
 
@@ -39,13 +39,12 @@ export class SupplierReturnsService {
       const subtotal = item.quantity * item.unit_price;
       totalAmount += subtotal;
 
-      // 🔹 validate supplier order item
-      const { data: orderItem, error: orderError } =
-        await this.supabase
-          .from('supplier_order_items')
-          .select('*')
-          .eq('id', item.supplier_order_item_id)
-          .single();
+      // validate supplier order item
+      const { data: orderItem, error: orderError } = await this.supabase
+        .from('supplier_order_items')
+        .select('*')
+        .eq('id', item.supplier_order_item_id)
+        .single();
 
       if (orderError) throw new Error(orderError.message);
 
@@ -70,13 +69,13 @@ export class SupplierReturnsService {
       if (itemError) throw new Error(itemError.message);
     }
 
-    // 🔹 update total
+    // update total
     await this.supabase
       .from('supplier_returns')
       .update({ total_amount: totalAmount })
       .eq('id', record.id);
 
-    // 🔥 auto approve
+    // auto approve
     if (status === 'approved') {
       await this.applyStockUpdates(record.id);
     }
@@ -89,28 +88,26 @@ export class SupplierReturnsService {
     };
   }
 
-  // 🔥 APPROVE
-async approveSupplierReturn(id: number) {
-  // 🔹 1. Get return
-  const { data, error } = await this.supabase
-    .from('supplier_returns')
-    .select('*')
-    .eq('id', id)
-    .single();
+  // APPROVE
+  async approveSupplierReturn(id: number) {
+    // Step: Get return
+    const { data, error } = await this.supabase
+      .from('supplier_returns')
+      .select('*')
+      .eq('id', id)
+      .single();
 
-  if (error) throw new Error(error.message);
+    if (error) throw new Error(error.message);
 
-  if (data.status === 'approved') {
-    throw new Error('Already approved');
-  }
+    if (data.status === 'approved') {
+      throw new Error('Already approved');
+    }
 
-  // 🔹 2. Apply stock reversal
-  await this.applyStockUpdates(id);
+    // Step: Apply stock reversal
+    await this.applyStockUpdates(id);
 
-  // 🔹 3. Create transaction (💰 MONEY COMING BACK)
-  const { error: txError } = await this.supabase
-    .from('transactions')
-    .insert({
+    // Step: Create transaction ( MONEY COMING BACK)
+    const { error: txError } = await this.supabase.from('transactions').insert({
       to_account_id: null, // optional if you have default cash account
       from_account_id: null, // supplier (optional future improvement)
       amount: data.total_amount,
@@ -120,18 +117,18 @@ async approveSupplierReturn(id: number) {
       description: `Refund from supplier return #${data.id}`,
     });
 
-  if (txError) throw new Error(txError.message);
+    if (txError) throw new Error(txError.message);
 
-  // 🔹 4. Update status
-  await this.supabase
-    .from('supplier_returns')
-    .update({ status: 'approved' })
-    .eq('id', id);
+    // Step: Update status
+    await this.supabase
+      .from('supplier_returns')
+      .update({ status: 'approved' })
+      .eq('id', id);
 
-  return { message: 'Supplier return approved successfully' };
-}
+    return { message: 'Supplier return approved successfully' };
+  }
 
-  // 🔥 DELETE
+  // DELETE
   async deleteSupplierReturn(id: number) {
     await this.supabase
       .from('supplier_return_items')
@@ -148,7 +145,7 @@ async approveSupplierReturn(id: number) {
     return { message: 'Supplier return deleted successfully' };
   }
 
-  // 🔥 APPLY STOCK (REVERSE)
+  // APPLY STOCK (REVERSE)
   private async applyStockUpdates(returnId: number) {
     const { data: items, error } = await this.supabase
       .from('supplier_return_items')
@@ -166,16 +163,15 @@ async approveSupplierReturn(id: number) {
         .eq('id', item.stock_batch_id)
         .single();
 
-      // 🔻 reduce stock (supplier return = sending back)
+      // reduce stock (supplier return = sending back)
       await this.supabase
         .from('stock_batches')
         .update({
-          quantity_remaining:
-            batch.quantity_remaining - item.quantity,
+          quantity_remaining: batch.quantity_remaining - item.quantity,
         })
         .eq('id', batch.id);
 
-      // 🔻 reduce inventory
+      // reduce inventory
       await this.supabase.rpc('decrement_inventory', {
         item_id_param: item.item_id,
         location_id_param: batch.location_id,
@@ -193,7 +189,6 @@ async approveSupplierReturn(id: number) {
     if (error) {
       throw new Error(error.message);
       console.error('Error fetching supplier returns:', error);
-    
     }
     console.log('Fetched supplier returns:', data);
     return data;
@@ -202,11 +197,13 @@ async approveSupplierReturn(id: number) {
   async getSupplierReturnItems(id: number) {
     const { data, error } = await this.supabase
       .from('supplier_return_items')
-      .select(`
+      .select(
+        `
         *,
         items(name),
         stock_batches(selling_price)
-      `)
+      `,
+      )
       .eq('supplier_return_id', id);
 
     if (error) throw new Error(error.message);
@@ -214,9 +211,10 @@ async approveSupplierReturn(id: number) {
   }
 
   async getSupplierReturnTransactions(returnId: number) {
-  const { data, error } = await this.supabase
-    .from('transactions')
-    .select(`
+    const { data, error } = await this.supabase
+      .from('transactions')
+      .select(
+        `
       id,
       amount,
       created_at,
@@ -227,62 +225,61 @@ async approveSupplierReturn(id: number) {
         name,
         type
       )
-    `)
-    .eq('reference_type', 'supplier_return')
-    .eq('reference_id', returnId)
-    .order('created_at', { ascending: false });
+    `,
+      )
+      .eq('reference_type', 'supplier_return')
+      .eq('reference_id', returnId)
+      .order('created_at', { ascending: false });
 
-  if (error) throw new Error(error.message);
+    if (error) throw new Error(error.message);
 
-  return data;
-}
-
-async refundSupplierReturn(
-  id: number,
-  payload: { amount: number; account_id?: number }
-) {
-  const { amount, account_id } = payload;
-
-  if (!amount || amount <= 0) {
-    throw new Error('Invalid refund amount');
+    return data;
   }
 
-  // 🔹 1. Get supplier return
-  const { data: returnData, error } = await this.supabase
-    .from('supplier_returns')
-    .select('*')
-    .eq('id', id)
-    .single();
+  async refundSupplierReturn(
+    id: number,
+    payload: { amount: number; account_id?: number },
+  ) {
+    const { amount, account_id } = payload;
 
-  if (error || !returnData) {
-    throw new Error('Supplier return not found');
-  }
+    if (!amount || amount <= 0) {
+      throw new Error('Invalid refund amount');
+    }
 
-  if (returnData.status !== 'approved') {
-    throw new Error('Refund allowed only for approved returns');
-  }
+    // Step: Get supplier return
+    const { data: returnData, error } = await this.supabase
+      .from('supplier_returns')
+      .select('*')
+      .eq('id', id)
+      .single();
 
-  // 🔹 2. Calculate already refunded amount
-  const { data: existingTx } = await this.supabase
-    .from('transactions')
-    .select('amount')
-    .eq('reference_type', 'supplier_return')
-    .eq('reference_id', id);
+    if (error || !returnData) {
+      throw new Error('Supplier return not found');
+    }
 
-  const refundedTotal =
-    existingTx?.reduce((sum, tx) => sum + tx.amount, 0) || 0;
+    if (returnData.status !== 'approved') {
+      throw new Error('Refund allowed only for approved returns');
+    }
 
-  const remaining = returnData.total_amount - refundedTotal;
+    // Step: Calculate already refunded amount
+    const { data: existingTx } = await this.supabase
+      .from('transactions')
+      .select('amount')
+      .eq('reference_type', 'supplier_return')
+      .eq('reference_id', id);
 
-  if (amount > remaining) {
-    throw new Error('Refund exceeds remaining amount');
-  }
+    const refundedTotal =
+      existingTx?.reduce((sum, tx) => sum + tx.amount, 0) || 0;
 
-  // 🔹 3. Create transaction (💰 money coming in)
-  const { error: txError } = await this.supabase
-    .from('transactions')
-    .insert({
-      to_account_id: account_id || 1, // 💰 money goes to (cash/bank)
+    const remaining = returnData.total_amount - refundedTotal;
+
+    if (amount > remaining) {
+      throw new Error('Refund exceeds remaining amount');
+    }
+
+    // Step: Create transaction ( money coming in)
+    const { error: txError } = await this.supabase.from('transactions').insert({
+      to_account_id: account_id || 1, // money goes to (cash/bank)
       from_account_id: null,
       amount,
       type: 'supplier_return_refund',
@@ -291,12 +288,12 @@ async refundSupplierReturn(
       description: `Refund received for supplier return #${id}`,
     });
 
-  if (txError) throw new Error(txError.message);
+    if (txError) throw new Error(txError.message);
 
-  return {
-    message: 'Refund recorded successfully',
-    refunded: amount,
-    remaining: remaining - amount,
-  };
-}
+    return {
+      message: 'Refund recorded successfully',
+      refunded: amount,
+      remaining: remaining - amount,
+    };
+  }
 }

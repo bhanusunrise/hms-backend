@@ -9,24 +9,23 @@ export class ReturnsService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  // 🔹 CREATE RETURN
+  // CREATE RETURN
   async createReturn(dto: CreateReturnDto, user: any) {
     const { items, account_id, ...returnData } = dto;
 
     const status = user.role === 'admin' ? 'approved' : 'pending';
 
-    const { data: returnRecord, error: returnError } =
-      await this.supabase
-        .from('returns')
-        .insert([
-          {
-            ...returnData,
-            user_id: user.id,
-            status,
-          },
-        ])
-        .select()
-        .single();
+    const { data: returnRecord, error: returnError } = await this.supabase
+      .from('returns')
+      .insert([
+        {
+          ...returnData,
+          user_id: user.id,
+          status,
+        },
+      ])
+      .select()
+      .single();
 
     if (returnError) throw new Error(returnError.message);
 
@@ -40,14 +39,13 @@ export class ReturnsService {
       const subtotal = item.quantity * item.unit_price;
       totalAmount += subtotal;
 
-      // 🔹 Validate sale_item
+      // Validate sale_item
       if (item.sale_item_id) {
-        const { data: saleItem, error } =
-          await this.supabase
-            .from('sale_items')
-            .select('*')
-            .eq('id', item.sale_item_id)
-            .single();
+        const { data: saleItem, error } = await this.supabase
+          .from('sale_items')
+          .select('*')
+          .eq('id', item.sale_item_id)
+          .single();
 
         if (error) throw new Error(error.message);
 
@@ -78,11 +76,11 @@ export class ReturnsService {
       .update({ total_amount: totalAmount })
       .eq('id', returnRecord.id);
 
-    // 🔥 AUTO APPROVE (ADMIN)
+    // AUTO APPROVE (ADMIN)
     if (status === 'approved') {
       await this.applyStockUpdates(returnRecord.id);
 
-      // 🔥 CREATE TRANSACTION
+      // CREATE TRANSACTION
       await this.createReturnTransaction(
         returnRecord.id,
         totalAmount,
@@ -98,7 +96,7 @@ export class ReturnsService {
     };
   }
 
-  // 🔥 APPROVE RETURN
+  // APPROVE RETURN
   async approveReturn(returnId: number) {
     const { data: returnData, error } = await this.supabase
       .from('returns')
@@ -119,7 +117,7 @@ export class ReturnsService {
       .update({ status: 'approved' })
       .eq('id', returnId);
 
-    // 🔥 CREATE TRANSACTION (ONE TIME ONLY)
+    // CREATE TRANSACTION (ONE TIME ONLY)
     await this.createReturnTransaction(
       returnId,
       returnData.total_amount,
@@ -129,13 +127,13 @@ export class ReturnsService {
     return { message: 'Return approved successfully' };
   }
 
-  // 🔥 CREATE RETURN TRANSACTION (SAFE)
+  // CREATE RETURN TRANSACTION (SAFE)
   private async createReturnTransaction(
     returnId: number,
     amount: number,
     accountId?: number,
   ) {
-    // 🔒 CHECK EXISTING
+    // CHECK EXISTING
     const { data: existing } = await this.supabase
       .from('transactions')
       .select('id')
@@ -143,24 +141,22 @@ export class ReturnsService {
       .eq('reference_id', returnId)
       .maybeSingle();
 
-    if (existing) return; // 🚫 prevent duplicate
+    if (existing) return; // prevent duplicate
 
-    const { error } = await this.supabase
-      .from('transactions')
-      .insert({
-        from_account_id: accountId || 1, // 💸 money leaves
-        to_account_id: null,
-        amount: amount,
-        type: 'sale_return',
-        reference_type: 'sale_return',
-        reference_id: returnId,
-        description: `Refund for return #${returnId}`,
-      });
+    const { error } = await this.supabase.from('transactions').insert({
+      from_account_id: accountId || 1, // money leaves
+      to_account_id: null,
+      amount: amount,
+      type: 'sale_return',
+      reference_type: 'sale_return',
+      reference_id: returnId,
+      description: `Refund for return #${returnId}`,
+    });
 
     if (error) throw new Error(error.message);
   }
 
-  // 🔥 APPLY STOCK
+  // APPLY STOCK
   private async applyStockUpdates(returnId: number) {
     const { data: items, error } = await this.supabase
       .from('return_items')
@@ -179,8 +175,7 @@ export class ReturnsService {
       await this.supabase
         .from('stock_batches')
         .update({
-          quantity_remaining:
-            batch.quantity_remaining + item.quantity,
+          quantity_remaining: batch.quantity_remaining + item.quantity,
         })
         .eq('id', batch.id);
 
@@ -223,22 +218,25 @@ export class ReturnsService {
   async getReturnItems(return_id: number) {
     const { data, error } = await this.supabase
       .from('return_items')
-      .select(`
+      .select(
+        `
         *,
         items(name),
         stock_batches(selling_price)
-      `)
+      `,
+      )
       .eq('return_id', return_id);
 
     if (error) throw new Error(error.message);
     return data;
   }
 
-  // 🔥 GET RETURN TRANSACTIONS
-async getReturnTransactions(returnId: number) {
-  const { data, error } = await this.supabase
-    .from('transactions')
-    .select(`
+  // GET RETURN TRANSACTIONS
+  async getReturnTransactions(returnId: number) {
+    const { data, error } = await this.supabase
+      .from('transactions')
+      .select(
+        `
       id,
       amount,
       created_at,
@@ -248,13 +246,14 @@ async getReturnTransactions(returnId: number) {
         name,
         type
       )
-    `)
-    .eq('reference_type', 'sale_return')
-    .eq('reference_id', returnId)
-    .order('created_at', { ascending: false });
+    `,
+      )
+      .eq('reference_type', 'sale_return')
+      .eq('reference_id', returnId)
+      .order('created_at', { ascending: false });
 
-  if (error) throw new Error(error.message);
+    if (error) throw new Error(error.message);
 
-  return data;
-}
+    return data;
+  }
 }

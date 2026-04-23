@@ -10,7 +10,7 @@ export class UpdateSupplierDto {
   address?: string;
 
   @IsOptional()
-  @IsString() // ⚠️ change from number → string (phones shouldn't be numbers)
+  @IsString() // change from number → string (phones shouldn't be numbers)
   phone?: string;
 
   @IsOptional()

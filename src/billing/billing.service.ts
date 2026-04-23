@@ -9,12 +9,12 @@ export class BillingService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  // ✅ CREATE SALE (FULL PAYMENT ONLY)
+  // CREATE SALE (FULL PAYMENT ONLY)
   async createSale(dto: CreateSaleDto) {
     let total = 0;
     const saleItems: any[] = [];
 
-    // 🔹 1. Calculate totals
+    // Step: Calculate totals
     for (const item of dto.items) {
       const { data: batch, error } = await this.supabase
         .from('stock_batches')
@@ -43,7 +43,7 @@ export class BillingService {
       throw new Error('Final amount cannot be negative');
     }
 
-    // 🔹 2. Create sale
+    // Step: Create sale
     const { data: sale, error: saleError } = await this.supabase
       .from('sales')
       .insert({
@@ -58,7 +58,7 @@ export class BillingService {
 
     if (saleError) throw new Error(saleError.message);
 
-    // 🔹 3. Insert sale items
+    // Step: Insert sale items
     const itemsToInsert = saleItems.map((item) => ({
       ...item,
       sale_id: sale.id,
@@ -70,7 +70,7 @@ export class BillingService {
 
     if (itemsError) throw new Error(itemsError.message);
 
-    // 🔹 4. Reduce stock
+    // Step: Reduce stock
     for (const item of dto.items) {
       await this.supabase.rpc('decrease_stock_batch', {
         batch_id: item.stock_batch_id,
@@ -78,18 +78,16 @@ export class BillingService {
       });
     }
 
-    // 🔥 5. CREATE TRANSACTION (FULL PAYMENT)
-    const { error: txError } = await this.supabase
-      .from('transactions')
-      .insert({
-        to_account_id: dto.account_id || 1, // 💰 where money goes (cash/bank)
-        from_account_id: null,
-        amount: final_amount,
-        type: 'sale',
-        reference_type: 'sale',
-        reference_id: sale.id,
-        description: `Full payment received for sale #${sale.id}`,
-      });
+    // Step: CREATE TRANSACTION (FULL PAYMENT)
+    const { error: txError } = await this.supabase.from('transactions').insert({
+      to_account_id: dto.account_id || 1, // where money goes (cash/bank)
+      from_account_id: null,
+      amount: final_amount,
+      type: 'sale',
+      reference_type: 'sale',
+      reference_id: sale.id,
+      description: `Full payment received for sale #${sale.id}`,
+    });
 
     if (txError) throw new Error(txError.message);
 
@@ -104,11 +102,12 @@ export class BillingService {
     };
   }
 
-  // ✅ GET ALL SALES
+  // GET ALL SALES
   async getSales() {
     const { data, error } = await this.supabase
       .from('sales')
-      .select(`
+      .select(
+        `
         *,
         sale_items (
           id,
@@ -120,7 +119,8 @@ export class BillingService {
             items ( id, name )
           )
         )
-      `)
+      `,
+      )
       .order('created_at', { ascending: false });
 
     if (error) throw new Error(error.message);
@@ -128,11 +128,12 @@ export class BillingService {
     return data;
   }
 
-  // ✅ GET SINGLE SALE
+  // GET SINGLE SALE
   async getSaleById(id: number) {
     const { data, error } = await this.supabase
       .from('sales')
-      .select(`
+      .select(
+        `
         *,
         sale_items (
           id,
@@ -144,7 +145,8 @@ export class BillingService {
             items ( id, name )
           )
         )
-      `)
+      `,
+      )
       .eq('id', id)
       .single();
 
@@ -153,23 +155,21 @@ export class BillingService {
     return data;
   }
 
-  // ✅ DELETE SALE (⚠️ optional: also reverse transaction in future)
+  // DELETE SALE ( optional: also reverse transaction in future)
   async deleteSale(id: number) {
-    const { error } = await this.supabase
-      .from('sales')
-      .delete()
-      .eq('id', id);
+    const { error } = await this.supabase.from('sales').delete().eq('id', id);
 
     if (error) throw new Error(error.message);
 
     return { message: 'Sale deleted successfully' };
   }
 
-  // 🔥 GET SALE TRANSACTIONS
+  // GET SALE TRANSACTIONS
   async getSaleTransactions(saleId: number) {
     const { data, error } = await this.supabase
       .from('transactions')
-      .select(`
+      .select(
+        `
         id,
         amount,
         created_at,
@@ -179,7 +179,8 @@ export class BillingService {
           name,
           type
         )
-      `)
+      `,
+      )
       .eq('reference_type', 'sale')
       .eq('reference_id', saleId)
       .order('created_at', { ascending: false });

@@ -2,11 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ItemsService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
-  // 🔹 COMMON SELECT (avoid repetition)
+  // COMMON SELECT (avoid repetition)
   private baseSelect = `
     id,
     name,
@@ -22,7 +20,7 @@ export class ItemsService {
     )
   `;
 
-  // 🔹 CREATE ITEM
+  // CREATE ITEM
   async createItem(dto: any) {
     const { data, error } = await this.supabase
       .from('items')
@@ -34,7 +32,7 @@ export class ItemsService {
     return data;
   }
 
-  // 🔹 FETCH ITEMS (WITH UNIT + BARCODE)
+  // FETCH ITEMS (WITH UNIT + BARCODE)
   async fetchItems(query: any) {
     const {
       q,
@@ -49,10 +47,10 @@ export class ItemsService {
       .from('items')
       .select(this.baseSelect, { count: 'exact' });
 
-    // 🔍 Search (name + category + barcode)
+    // Search (name + category + barcode)
     if (q) {
       request = request.or(
-        `name.ilike.%${q}%,category.ilike.%${q}%,barcode.ilike.%${q}%`
+        `name.ilike.%${q}%,category.ilike.%${q}%,barcode.ilike.%${q}%`,
       );
     }
 
@@ -61,12 +59,12 @@ export class ItemsService {
       request = request.eq('barcode', barcode);
     }
 
-    // 📊 Sorting
+    // Sorting
     request = request.order(order_by, {
       ascending: order_dir === 'asc',
     });
 
-    // 📦 Pagination
+    // Pagination
     request = request.range(offset, offset + limit - 1);
 
     const { data, error, count } = await request;
@@ -79,7 +77,7 @@ export class ItemsService {
     };
   }
 
-  // 🔹 GET SINGLE ITEM (WITH UNIT + BARCODE)
+  // GET SINGLE ITEM (WITH UNIT + BARCODE)
   async getItemById(id: number) {
     const { data, error } = await this.supabase
       .from('items')
@@ -92,7 +90,7 @@ export class ItemsService {
     return data;
   }
 
-  // 🔹 GET ITEM BY BARCODE (🔥 NEW - VERY IMPORTANT)
+  // GET ITEM BY BARCODE ( - VERY IMPORTANT)
   async getItemByBarcode(barcode: string) {
     const { data, error } = await this.supabase
       .from('items')
@@ -102,14 +100,12 @@ export class ItemsService {
 
     console.log('Fetched item by barcode:', data);
 
-
     if (error) throw new Error(error.message);
 
-    
     return data;
   }
 
-  // 🔹 UPDATE ITEM
+  // UPDATE ITEM
   async updateItem(id: number, dto: any) {
     const { data, error } = await this.supabase
       .from('items')
@@ -122,7 +118,7 @@ export class ItemsService {
     return data;
   }
 
-  // 🔹 DELETE ITEM
+  // DELETE ITEM
   async deleteItem(body: any) {
     const { id, ids } = body;
 

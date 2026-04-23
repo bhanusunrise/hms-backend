@@ -8,7 +8,7 @@ export class LocationsService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  // 🔹 CREATE
+  // CREATE
   async create(name: string, description?: string) {
     const { data, error } = await this.supabase
       .from('locations')
@@ -20,7 +20,7 @@ export class LocationsService {
     return data;
   }
 
-  // 🔹 FETCH (WITH FILTERS + PAGINATION)
+  // FETCH (WITH FILTERS + PAGINATION)
   async findAll(params: {
     q?: string;
     limit?: number;
@@ -36,16 +36,14 @@ export class LocationsService {
       order_dir = 'desc',
     } = params;
 
-    let query = this.supabase
-      .from('locations')
-      .select('*', { count: 'exact' });
+    let query = this.supabase.from('locations').select('*', { count: 'exact' });
 
-    // 🔍 SEARCH
+    // SEARCH
     if (q) {
       query = query.ilike('name', `%${q}%`);
     }
 
-    // 📊 ORDER
+    // ORDER
     query = query.order(order_by, { ascending: order_dir === 'asc' });
 
     // 📄 PAGINATION
@@ -61,7 +59,7 @@ export class LocationsService {
     };
   }
 
-  // 🔹 GET BY ID
+  // GET BY ID
   async findOne(id: number) {
     const { data, error } = await this.supabase
       .from('locations')
@@ -73,7 +71,7 @@ export class LocationsService {
     return data;
   }
 
-  // 🔹 UPDATE
+  // UPDATE
   async update(
     id: number,
     payload: { name?: string; description?: string | null },
@@ -89,7 +87,7 @@ export class LocationsService {
     return data;
   }
 
-  // 🔹 DELETE (SINGLE + BULK)
+  // DELETE (SINGLE + BULK)
   async delete(payload: { id?: number; ids?: number[] }) {
     let ids: number[] = [];
 

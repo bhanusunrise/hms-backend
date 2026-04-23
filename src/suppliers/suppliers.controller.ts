@@ -14,7 +14,6 @@ import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 
-
 @UseGuards(JwtGuard)
 @Controller('suppliers')
 export class SuppliersController {

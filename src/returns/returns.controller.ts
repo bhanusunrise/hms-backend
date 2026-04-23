@@ -20,41 +20,41 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 export class ReturnsController {
   constructor(private readonly service: ReturnsService) {}
 
-  // 🔹 CREATE RETURN (any user → pending if not admin)
+  // CREATE RETURN (any user → pending if not admin)
   @Post()
   create(@Body() dto: CreateReturnDto, @Req() req: any) {
     return this.service.createReturn(dto, req.user);
   }
 
-  // 🔹 GET ALL RETURNS (admin only)
+  // GET ALL RETURNS (admin only)
   @Roles('admin')
   @Get()
   findAll() {
     return this.service.getAllReturns();
   }
 
-  // 🔹 GET RETURN ITEMS (admin only)
+  // GET RETURN ITEMS (admin only)
   @Roles('admin')
   @Get(':id/items')
   findItems(@Param('id') id: number) {
     return this.service.getReturnItems(Number(id));
   }
 
-  // 🔥 GET RETURN TRANSACTIONS (NEW)
+  // GET RETURN TRANSACTIONS (NEW)
   @Roles('admin')
   @Get(':id/transactions')
   getTransactions(@Param('id') id: number) {
     return this.service.getReturnTransactions(Number(id));
   }
 
-  // 🔥 APPROVE RETURN (admin only)
+  // APPROVE RETURN (admin only)
   @Roles('admin')
   @Patch(':id/approve')
   approve(@Param('id') id: number) {
     return this.service.approveReturn(Number(id));
   }
 
-  // 🔥 DELETE RETURN (admin only)
+  // DELETE RETURN (admin only)
   @Roles('admin')
   @Delete(':id')
   remove(@Param('id') id: number) {

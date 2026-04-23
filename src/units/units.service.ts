@@ -2,11 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class UnitsService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
-  // 🔹 CREATE UNIT
+  // CREATE UNIT
   async createUnit(dto: any) {
     const { data, error } = await this.supabase
       .from('units')
@@ -18,7 +16,7 @@ export class UnitsService {
     return data;
   }
 
-  // 🔹 FETCH UNITS (with search + pagination + sorting)
+  // FETCH UNITS (with search + pagination + sorting)
   async fetchUnits(query: any) {
     const {
       q,
@@ -28,23 +26,19 @@ export class UnitsService {
       order_dir = 'desc',
     } = query;
 
-    let request = this.supabase
-      .from('units')
-      .select('*', { count: 'exact' });
+    let request = this.supabase.from('units').select('*', { count: 'exact' });
 
-    // 🔍 Search
+    // Search
     if (q) {
-      request = request.or(
-        `name.ilike.%${q}%,abbravation.ilike.%${q}%`
-      );
+      request = request.or(`name.ilike.%${q}%,abbravation.ilike.%${q}%`);
     }
 
-    // 📊 Sorting
+    // Sorting
     request = request.order(order_by, {
       ascending: order_dir === 'asc',
     });
 
-    // 📦 Pagination
+    // Pagination
     request = request.range(offset, offset + limit - 1);
 
     const { data, error, count } = await request;
@@ -57,7 +51,7 @@ export class UnitsService {
     };
   }
 
-  // 🔹 GET SINGLE UNIT
+  // GET SINGLE UNIT
   async getUnitById(id: number) {
     const { data, error } = await this.supabase
       .from('units')
@@ -70,7 +64,7 @@ export class UnitsService {
     return data;
   }
 
-  // 🔹 UPDATE UNIT
+  // UPDATE UNIT
   async updateUnit(id: number, dto: any) {
     const { data, error } = await this.supabase
       .from('units')
@@ -83,7 +77,7 @@ export class UnitsService {
     return data;
   }
 
-  // 🔹 DELETE UNIT (single or multiple)
+  // DELETE UNIT (single or multiple)
   async deleteUnit(body: any) {
     const { id, ids } = body;
 

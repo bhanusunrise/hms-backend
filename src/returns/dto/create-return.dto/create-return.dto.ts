@@ -7,7 +7,7 @@ export class CreateReturnDto {
   user_id?: number;
   reason?: string;
 
-  account_id?: number; // 🔥 ADD THIS
+  account_id?: number; // Account used for refund payout when return is approved
 
   items: CreateReturnItemDto[];
 }

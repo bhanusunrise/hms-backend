@@ -2,11 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class SuppliersService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
-  // 🔹 CREATE
+  // CREATE
   async createSupplier(dto: any) {
     const { data, error } = await this.supabase
       .from('suppliers')
@@ -18,7 +16,7 @@ export class SuppliersService {
     return data;
   }
 
-  // 🔹 FETCH (with search + pagination)
+  // FETCH (with search + pagination)
   async fetchSuppliers(query: any) {
     const {
       q,
@@ -32,19 +30,17 @@ export class SuppliersService {
       .from('suppliers')
       .select('*', { count: 'exact' });
 
-    // 🔍 Search
+    // Search
     if (q) {
-      request = request.or(
-        `name.ilike.%${q}%,email.ilike.%${q}%`
-      );
+      request = request.or(`name.ilike.%${q}%,email.ilike.%${q}%`);
     }
 
-    // 📊 Sorting
+    // Sorting
     request = request.order(order_by, {
       ascending: order_dir === 'asc',
     });
 
-    // 📦 Pagination
+    // Pagination
     request = request.range(offset, offset + limit - 1);
 
     const { data, error, count } = await request;
@@ -57,7 +53,7 @@ export class SuppliersService {
     };
   }
 
-  // 🔹 GET ONE
+  // GET ONE
   async getSupplierById(id: number) {
     const { data, error } = await this.supabase
       .from('suppliers')
@@ -70,7 +66,7 @@ export class SuppliersService {
     return data;
   }
 
-  // 🔹 UPDATE
+  // UPDATE
   async updateSupplier(id: number, dto: any) {
     const { data, error } = await this.supabase
       .from('suppliers')
@@ -83,7 +79,7 @@ export class SuppliersService {
     return data;
   }
 
-  // 🔹 DELETE (single / multiple)
+  // DELETE (single / multiple)
   async deleteSupplier(body: any) {
     const { id, ids } = body;
 

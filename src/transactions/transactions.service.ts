@@ -3,15 +3,13 @@ import { CreateTransactionDto } from './dto/create-transaction.dto.ts/create-tra
 
 @Injectable()
 export class TransactionsService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
-  // 🔹 CREATE TRANSACTION (Cash In / Cash Out)
+  // CREATE TRANSACTION (Cash In / Cash Out)
   async createTransaction(dto: CreateTransactionDto) {
     const { from_account_id, to_account_id, amount, type, description } = dto;
 
-    // ✅ Basic Validation
+    // Basic Validation
     if (!amount || amount <= 0) {
       throw new Error('Amount must be greater than 0');
     }
@@ -33,7 +31,8 @@ export class TransactionsService {
         type,
         description,
       })
-      .select(`
+      .select(
+        `
   id,
   from_account_id,
   to_account_id,
@@ -49,7 +48,8 @@ export class TransactionsService {
     id,
     name
   )
-`)
+`,
+      )
       .single();
 
     if (error) throw new Error(error.message);
@@ -57,7 +57,7 @@ export class TransactionsService {
     return data;
   }
 
-  // 🔹 FETCH TRANSACTIONS
+  // FETCH TRANSACTIONS
   async fetchTransactions(query: any) {
     const {
       limit = 10,
@@ -67,9 +67,7 @@ export class TransactionsService {
       type,
     } = query;
 
-    let request = this.supabase
-      .from('transactions')
-      .select(`
+    let request = this.supabase.from('transactions').select(`
   id,
   from_account_id,
   to_account_id,
@@ -87,17 +85,17 @@ export class TransactionsService {
   )
 `);
 
-    // 🔍 Filter by type (cash_in / cash_out)
+    // Filter by type (cash_in / cash_out)
     if (type) {
       request = request.eq('type', type);
     }
 
-    // 📊 Sorting
+    // Sorting
     request = request.order(order_by, {
       ascending: order_dir === 'asc',
     });
 
-    // 📦 Pagination
+    // Pagination
     request = request.range(offset, offset + limit - 1);
 
     const { data, error, count } = await request;

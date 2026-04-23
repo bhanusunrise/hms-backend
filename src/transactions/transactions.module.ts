@@ -7,6 +7,5 @@ import { SupabaseModule } from '../supabase/supabase.module';
   imports: [SupabaseModule],
   providers: [TransactionsService],
   controllers: [TransactionsController],
-  
 })
 export class TransactionsModule {}

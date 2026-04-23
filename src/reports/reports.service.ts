@@ -2,9 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ReportsService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
   private applyDateFilter(query: any, from?: string, to?: string) {
     if (from) query = query.gte('created_at', from);
@@ -19,9 +17,7 @@ export class ReportsService {
     const { from_date, to_date } = query;
 
     const salesQuery = this.applyDateFilter(
-      this.supabase
-        .from('sales')
-        .select(`
+      this.supabase.from('sales').select(`
           *,
           sale_items (
             quantity,
@@ -41,7 +37,7 @@ export class ReportsService {
 
     if (error) throw new Error(error.message);
 
-    // 🔥 Business aggregation happens here
+    // Business aggregation happens here
     let totalSales = 0;
     let totalProfit = 0;
 
@@ -73,9 +69,7 @@ export class ReportsService {
   async getInventoryReport(query: any) {
     const { low_stock_only } = query;
 
-    let inventoryQuery = this.supabase
-      .from('inventory')
-      .select(`
+    const inventoryQuery = this.supabase.from('inventory').select(`
         *,
         items (*),
         locations (*)
@@ -88,9 +82,7 @@ export class ReportsService {
     let result = data || [];
 
     if (low_stock_only) {
-      result = result.filter(
-        (i: any) => i.quantity <= (i.min_stock || 0),
-      );
+      result = result.filter((i: any) => i.quantity <= (i.min_stock || 0));
     }
 
     return {
@@ -105,10 +97,8 @@ export class ReportsService {
   async getFinancialReport(query: any) {
     const { from_date, to_date, type = 'all' } = query;
 
-    let txQuery = this.applyDateFilter(
-      this.supabase
-        .from('transactions')
-        .select('*'),
+    const txQuery = this.applyDateFilter(
+      this.supabase.from('transactions').select('*'),
       from_date,
       to_date,
     );

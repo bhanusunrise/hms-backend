@@ -2,11 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class AccountsService {
-  constructor(
-    @Inject('SUPABASE_CLIENT') private supabase: any,
-  ) {}
+  constructor(@Inject('SUPABASE_CLIENT') private supabase: any) {}
 
-  // 🔹 CREATE ACCOUNT
+  // CREATE ACCOUNT
   async createAccount(dto: any) {
     const { data, error } = await this.supabase
       .from('accounts')
@@ -18,7 +16,7 @@ export class AccountsService {
     return data;
   }
 
-  // 🔹 FETCH ACCOUNTS
+  // FETCH ACCOUNTS
   async fetchAccounts(query: any) {
     const {
       q,
@@ -32,19 +30,17 @@ export class AccountsService {
       .from('accounts')
       .select('*', { count: 'exact' });
 
-    // 🔍 Search
+    // Search
     if (q) {
-      request = request.or(
-        `name.ilike.%${q}%,type.ilike.%${q}%`
-      );
+      request = request.or(`name.ilike.%${q}%,type.ilike.%${q}%`);
     }
 
-    // 📊 Sorting
+    // Sorting
     request = request.order(order_by, {
       ascending: order_dir === 'asc',
     });
 
-    // 📦 Pagination
+    // Pagination
     request = request.range(offset, offset + limit - 1);
 
     const { data, error, count } = await request;
@@ -57,7 +53,7 @@ export class AccountsService {
     };
   }
 
-  // 🔹 GET SINGLE ACCOUNT
+  // GET SINGLE ACCOUNT
   async getAccountById(id: number) {
     const { data, error } = await this.supabase
       .from('accounts')
@@ -70,7 +66,7 @@ export class AccountsService {
     return data;
   }
 
-  // 🔹 UPDATE ACCOUNT
+  // UPDATE ACCOUNT
   async updateAccount(id: number, dto: any) {
     const { data, error } = await this.supabase
       .from('accounts')
@@ -83,7 +79,7 @@ export class AccountsService {
     return data;
   }
 
-  // 🔹 DELETE ACCOUNT
+  // DELETE ACCOUNT
   async deleteAccount(body: any) {
     const { id, ids } = body;
 
