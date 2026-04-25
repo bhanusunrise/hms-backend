@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { AccountsService } from './accounts.service';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
+import { FetchAccountsDto } from './dto/fetch-accounts.dto/fetch-accounts.dto';
 
 @UseGuards(JwtGuard)
 @Controller('accounts')
@@ -23,11 +24,11 @@ export class AccountsController {
     return this.accountsService.createAccount(body);
   }
 
-  // 🔹 FETCH
-  @Get()
-  fetch(@Query() query: any) {
-    return this.accountsService.fetchAccounts(query);
-  }
+// 🔹 FETCH
+@Get()
+fetch(@Query() query:  FetchAccountsDto) {
+  return this.accountsService.fetchAccounts(query);
+}
 
   // 🔹 GET ONE
   @Get(':id')
