@@ -165,14 +165,10 @@ export class BillingService {
 
     // Apply search filtering if provided
     if (q) {
+      const numeric = Number(q);
   query = query.or(
-    `
-    customer_name.ilike.%${q}%,
-    id.eq.${Number(q) || 0},
-    sale_items.quantity.eq.${Number(q) || 0},
-    sale_items.subtotal.eq.${Number(q) || 0},
-    sale_items.stock_batches.items.name.ilike.%${q}%
-    `
+    `customer_name.ilike.%${q}%,id.eq.${numeric || 0},sale_items.quantity.eq.${numeric || 0},sale_items.subtotal.eq.${numeric || 0}`
+  
   );
 }
 
