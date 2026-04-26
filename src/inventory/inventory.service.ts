@@ -69,75 +69,77 @@ export class InventoryService {
     return data;
   }
 
+/**
+ * Retrieve inventory records with optional search, sorting, and pagination.
+ * Returns data in a consistent { count, data } format.
+ */
+async findAll(params: {
+  q?: string;
+  limit?: number;
+  offset?: number;
+  orderBy?: string;
+  orderDir?: 'asc' | 'desc';
+}) {
+  const {
+    q,
+    limit = 50,
+    offset = 0,
+    orderBy = 'id',
+    orderDir = 'asc',
+  } = params;
+
   /**
-   * Retrieve inventory records with optional search, sorting, and pagination.
-   * Returns data in a consistent { count, data } format.
+   * Define allowed columns for sorting to prevent invalid queries.
    */
-  async findAll(params: {
-    q?: string;
-    limit?: number;
-    offset?: number;
-    orderBy?: string;
-    orderDir?: 'asc' | 'desc';
-  }) {
-    const {
-      q,
-      limit = 50,
-      offset = 0,
-      orderBy = 'id',
-      orderDir = 'asc',
-    } = params;
+  const allowedOrderFields = ['id', 'quantity', 'item_id', 'location_id'];
+  const safeOrderBy = allowedOrderFields.includes(orderBy)
+    ? orderBy
+    : 'id';
 
-    /**
-     * Define allowed columns for sorting to prevent invalid queries.
-     */
-    const allowedOrderFields = ['id', 'quantity', 'item_id', 'location_id'];
-    const safeOrderBy = allowedOrderFields.includes(orderBy)
-      ? orderBy
-      : 'id';
+  let query = this.supabase
+    .from('inventory')
+    .select(
+      `
+      id,
+      quantity,
+      item_id,
+      location_id,
+      items!inner ( id, name ),
+      locations!inner ( id, name )
+    `,
+      { count: 'exact' },
+    );
 
-    let query = this.supabase
-      .from('inventory')
-      .select(
-        `
-        id,
-        quantity,
-        item_id,
-        location_id,
-        items ( id, name ),
-        locations ( id, name )
-      `,
-        { count: 'exact' },
-      );
+  /**
+   * Apply case-insensitive search on related item and location names.
+   * Uses foreign table filtering syntax supported by PostgREST.
+   */
+  if (q) {
+    query = query.or(
+      `items.name.ilike.%${q}%,locations.name.ilike.%${q}%`,
+      { foreignTable: undefined } // important: let Supabase resolve joins
+    );
+  }
 
-    /**
-     * Apply case-insensitive search on related item and location names.
-     */
-    if (q) {
-      query = query.or(
-        `items.name.ilike.%${q}%,locations.name.ilike.%${q}%`,
-      );
-    }
+  /**
+   * Apply sorting using validated column names.
+   */
+  query = query.order(safeOrderBy, {
+    ascending: orderDir !== 'desc',
+  });
 
-    /**
-     * Apply sorting using validated column names.
-     */
-    query = query.order(safeOrderBy, {
-      ascending: orderDir !== 'desc',
-    });
+  /**
+   * Apply pagination using limit and offset.
+   */
+  query = query.range(offset, offset + limit - 1);
 
-    /**
-     * Apply pagination using limit and offset.
-     */
-    query = query.range(offset, offset + limit - 1);
+  const { data, error, count } = await query;
 
-    const { data, error, count } = await query;
+  if (error) throw new Error(error.message);
 
-    if (error) throw new Error(error.message);
-
-    return {
-      count: count ?? 0,
-      data: data ?? [],
-    };
+  return {
+    count: count ?? 0,
+    data: data ?? [],
+  };
   }
 }
