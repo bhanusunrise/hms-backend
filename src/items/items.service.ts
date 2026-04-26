@@ -82,23 +82,22 @@ async fetchItems(query: any) {
   /**
    * Description: Apply search across item and unit fields.
    */
-  if (q) {
-    const numeric = Number(q);
-    const isNumber = !isNaN(numeric);
+if (q) {
+  const numeric = Number(q);
+  const isNumber = !isNaN(numeric);
 
-    let filters = `
-      name.ilike.%${q}%,
-      category.ilike.%${q}%,
-      barcode.ilike.%${q}%,
-      unit_name.ilike.%${q}%
-    `;
+  let filters =
+    `name.ilike.%${q}%` +
+    `,category.ilike.%${q}%` +
+    `,barcode.ilike.%${q}%` +
+    `,unit_name.ilike.%${q}%`;
 
-    if (isNumber) {
-      filters += `,id.eq.${numeric},unit_id.eq.${numeric}`;
-    }
-
-    request = request.or(filters);
+  if (isNumber) {
+    filters += `,id.eq.${numeric},unit_id.eq.${numeric}`;
   }
+
+  request = request.or(filters);
+}
 
   /**
    * Description: Apply exact barcode filtering.
