@@ -165,8 +165,16 @@ export class BillingService {
 
     // Apply search filtering if provided
     if (q) {
-      query = query.ilike('customer_name', `%${q}%`);
-    }
+  query = query.or(
+    `
+    customer_name.ilike.%${q}%,
+    id.eq.${Number(q) || 0},
+    sale_items.quantity.eq.${Number(q) || 0},
+    sale_items.subtotal.eq.${Number(q) || 0},
+    sale_items.stock_batches.items.name.ilike.%${q}%
+    `
+  );
+}
 
     // Apply sorting
     query = query.order(safeOrderBy, {
