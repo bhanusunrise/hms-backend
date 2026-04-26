@@ -34,50 +34,100 @@ export class ItemsService {
     return data;
   }
 
-  // 🔹 FETCH ITEMS (WITH UNIT + BARCODE)
-  async fetchItems(query: any) {
-    const {
-      q,
-      barcode,
-      limit = 10,
-      offset = 0,
-      order_by = 'id',
-      order_dir = 'desc',
-    } = query;
+  /**
+ * Description: Retrieve items using a database view with search, sorting, and pagination.
+ * Notes:
+ * - Supports search on item name, category, barcode, and unit name.
+ * - Uses safe sorting validation.
+ * - Fully backward compatible.
+ * Returns: { count, data }
+ */
+async fetchItems(query: any) {
+  const {
+    q,
+    barcode,
+    limit = 10,
+    offset = 0,
+    order_by = 'id',
+    order_dir = 'desc',
+  } = query;
 
-    let request = this.supabase
-      .from('items')
-      .select(this.baseSelect, { count: 'exact' });
+  /**
+   * Description: Define allowed columns for sorting.
+   */
+  const allowedOrderFields = [
+    'id',
+    'name',
+    'category',
+    'status',
+    'barcode',
+    'unit_id',
+    'unit_name',
+    'created_at',
+  ];
 
-    // 🔍 Search (name + category + barcode)
-    if (q) {
-      request = request.or(
-        `name.ilike.%${q}%,category.ilike.%${q}%,barcode.ilike.%${q}%`
-      );
+  const safeOrderBy = allowedOrderFields.includes(order_by)
+    ? order_by
+    : 'id';
+
+  const safeOrderDir = order_dir === 'asc' ? 'asc' : 'desc';
+
+  /**
+   * Description: Base query using items_view.
+   */
+  let request = this.supabase
+    .from('items_view')
+    .select('*', { count: 'exact' });
+
+  /**
+   * Description: Apply search across item and unit fields.
+   */
+  if (q) {
+    const numeric = Number(q);
+    const isNumber = !isNaN(numeric);
+
+    let filters = `
+      name.ilike.%${q}%,
+      category.ilike.%${q}%,
+      barcode.ilike.%${q}%,
+      unit_name.ilike.%${q}%
+    `;
+
+    if (isNumber) {
+      filters += `,id.eq.${numeric},unit_id.eq.${numeric}`;
     }
 
-    // 🔎 Exact barcode search (important for scanners)
-    if (barcode) {
-      request = request.eq('barcode', barcode);
-    }
-
-    // 📊 Sorting
-    request = request.order(order_by, {
-      ascending: order_dir === 'asc',
-    });
-
-    // 📦 Pagination
-    request = request.range(offset, offset + limit - 1);
-
-    const { data, error, count } = await request;
-
-    if (error) throw new Error(error.message);
-
-    return {
-      count,
-      data,
-    };
+    request = request.or(filters);
   }
+
+  /**
+   * Description: Apply exact barcode filtering.
+   */
+  if (barcode) {
+    request = request.eq('barcode', barcode);
+  }
+
+  /**
+   * Description: Apply sorting.
+   */
+  request = request.order(safeOrderBy, {
+    ascending: safeOrderDir === 'asc',
+  });
+
+  /**
+   * Description: Apply pagination.
+   */
+  request = request.range(offset, offset + limit - 1);
+
+  const { data, error, count } = await request;
+
+  if (error) throw new Error(error.message);
+
+  return {
+    count: count ?? 0,
+    data: data ?? [],
+  };
+}
 
   // 🔹 GET SINGLE ITEM (WITH UNIT + BARCODE)
   async getItemById(id: number) {
