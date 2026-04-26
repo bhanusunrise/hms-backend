@@ -66,9 +66,19 @@ export class LocationsService {
      * Description: Apply search filter.
      * Notes: Uses case-insensitive partial match on name.
      */
-    if (q) {
-      query = query.ilike('name', `%${q}%`);
-    }
+    if (q && q.trim() !== "") {
+  const search = q.trim();
+  const numeric = Number(search);
+  const isNumber = !isNaN(numeric);
+
+  let filters = `name.ilike.%${search}%,description.ilike.%${search}%`;
+
+  if (isNumber) {
+    filters += `,id.eq.${numeric}`;
+  }
+
+  query = query.or(filters);
+}
 
     /**
      * Description: Apply sorting.
