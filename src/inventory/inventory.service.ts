@@ -71,7 +71,7 @@ export class InventoryService {
 
 /**
  * Retrieve inventory records with optional search, sorting, and pagination.
- * Returns data in a consistent { count, data } format.
+ * Uses a database view to enable search across item and location names.
  */
 async findAll(params: {
   q?: string;
@@ -91,34 +91,38 @@ async findAll(params: {
   /**
    * Define allowed columns for sorting to prevent invalid queries.
    */
-  const allowedOrderFields = ['id', 'quantity', 'item_id', 'location_id'];
+  const allowedOrderFields = [
+    'id',
+    'quantity',
+    'item_id',
+    'location_id',
+    'item_name',
+    'location_name',
+    'created_at',
+  ];
+
   const safeOrderBy = allowedOrderFields.includes(orderBy)
     ? orderBy
     : 'id';
 
   let query = this.supabase
-    .from('inventory')
-    .select(
-      `
-      id,
-      quantity,
-      item_id,
-      location_id,
-      items!inner ( id, name ),
-      locations!inner ( id, name )
-    `,
-      { count: 'exact' },
-    );
+    .from('inventory_view')
+    .select('*', { count: 'exact' });
 
   /**
-   * Apply case-insensitive search on related item and location names.
-   * Uses foreign table filtering syntax supported by PostgREST.
+   * Apply search across item name, location name, and numeric fields.
    */
   if (q) {
-    query = query.or(
-      `items.name.ilike.%${q}%,locations.name.ilike.%${q}%`,
-      { foreignTable: undefined } // important: let Supabase resolve joins
-    );
+    const numeric = Number(q);
+    const isNumber = !isNaN(numeric);
+
+    let filters = `item_name.ilike.%${q}%,location_name.ilike.%${q}%`;
+
+    if (isNumber) {
+      filters += `,id.eq.${numeric},quantity.eq.${numeric}`;
+    }
+
+    query = query.or(filters);
   }
 
   /**
@@ -141,5 +145,5 @@ async findAll(params: {
     count: count ?? 0,
     data: data ?? [],
   };
-  }
+}
 }
