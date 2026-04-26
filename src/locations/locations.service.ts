@@ -8,7 +8,10 @@ export class LocationsService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  // 🔹 CREATE
+  /**
+   * Description: Create a new location.
+   * Notes: Inserts a single record and returns the created row.
+   */
   async create(name: string, description?: string) {
     const { data, error } = await this.supabase
       .from('locations')
@@ -20,7 +23,20 @@ export class LocationsService {
     return data;
   }
 
-  // 🔹 FETCH (WITH FILTERS + PAGINATION)
+  /**
+   * Description: Fetch locations with search, sorting, and pagination.
+   * Notes:
+   * - Maintains backward compatibility with default values.
+   * - Validates order_by against allowed columns.
+   * - Uses case-insensitive search on name.
+   * Params:
+   *   - q: Search keyword
+   *   - limit: Number of records (default 50)
+   *   - offset: Pagination offset (default 0)
+   *   - order_by: Column to sort (default id)
+   *   - order_dir: Sorting direction (default desc)
+   * Returns: Paginated result with total count
+   */
   async findAll(params: {
     q?: string;
     limit?: number;
@@ -28,6 +44,8 @@ export class LocationsService {
     order_by?: string;
     order_dir?: 'asc' | 'desc';
   }) {
+    const allowedOrderBy = ['id', 'name', 'description', 'created_at'];
+
     const {
       q,
       limit = 50,
@@ -36,19 +54,32 @@ export class LocationsService {
       order_dir = 'desc',
     } = params;
 
+    const safeOrderBy = allowedOrderBy.includes(order_by || '')
+      ? order_by!
+      : 'id';
+
     let query = this.supabase
       .from('locations')
       .select('*', { count: 'exact' });
 
-    // 🔍 SEARCH
+    /**
+     * Description: Apply search filter.
+     * Notes: Uses case-insensitive partial match on name.
+     */
     if (q) {
       query = query.ilike('name', `%${q}%`);
     }
 
-    // 📊 ORDER
-    query = query.order(order_by, { ascending: order_dir === 'asc' });
+    /**
+     * Description: Apply sorting.
+     */
+    query = query.order(safeOrderBy, {
+      ascending: order_dir === 'asc',
+    });
 
-    // 📄 PAGINATION
+    /**
+     * Description: Apply pagination.
+     */
     query = query.range(offset, offset + limit - 1);
 
     const { data, error, count } = await query;
@@ -56,12 +87,14 @@ export class LocationsService {
     if (error) throw new Error(error.message);
 
     return {
-      data: data || [],
       count: count || 0,
+      data: data || [],
     };
   }
 
-  // 🔹 GET BY ID
+  /**
+   * Description: Fetch a single location by ID.
+   */
   async findOne(id: number) {
     const { data, error } = await this.supabase
       .from('locations')
@@ -73,7 +106,10 @@ export class LocationsService {
     return data;
   }
 
-  // 🔹 UPDATE
+  /**
+   * Description: Update a location.
+   * Notes: Only provided fields will be updated.
+   */
   async update(
     id: number,
     payload: { name?: string; description?: string | null },
@@ -89,11 +125,17 @@ export class LocationsService {
     return data;
   }
 
-  // 🔹 DELETE (SINGLE + BULK)
+  /**
+   * Description: Delete one or multiple locations.
+   * Notes:
+   * - Supports both single and bulk deletion.
+   * - Throws error if no identifiers are provided.
+   * Returns: Deleted IDs and count
+   */
   async delete(payload: { id?: number; ids?: number[] }) {
     let ids: number[] = [];
 
-    if (payload.id) ids = [payload.id];
+    if (payload.id !== undefined) ids = [payload.id];
     if (payload.ids) ids = payload.ids;
 
     if (!ids.length) {
