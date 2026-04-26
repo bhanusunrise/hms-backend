@@ -8,8 +8,10 @@ export class InventoryService {
     private readonly supabase: SupabaseClient,
   ) {}
 
+  /**
+   * Insert a new inventory record or update the quantity if it already exists.
+   */
   async upsert(item_id: number, location_id: number, quantity: number) {
-    // check existing
     const { data: existing } = await this.supabase
       .from('inventory')
       .select('*')
@@ -39,6 +41,9 @@ export class InventoryService {
     return data;
   }
 
+  /**
+   * Reduce inventory quantity while ensuring sufficient stock exists.
+   */
   async reduce(item_id: number, location_id: number, quantity: number) {
     const { data: existing, error } = await this.supabase
       .from('inventory')
@@ -64,19 +69,75 @@ export class InventoryService {
     return data;
   }
 
-  async findAll() {
-  const { data, error } = await this.supabase
-    .from("inventory")
-    .select(`
-      id,
-      quantity,
-      item_id,
-      location_id,
-      items ( id, name ),
-      locations ( id, name )
-    `);
+  /**
+   * Retrieve inventory records with optional search, sorting, and pagination.
+   * Returns data in a consistent { count, data } format.
+   */
+  async findAll(params: {
+    q?: string;
+    limit?: number;
+    offset?: number;
+    orderBy?: string;
+    orderDir?: 'asc' | 'desc';
+  }) {
+    const {
+      q,
+      limit = 50,
+      offset = 0,
+      orderBy = 'id',
+      orderDir = 'asc',
+    } = params;
 
-  if (error) throw new Error(error.message);
-  return data;
-}
+    /**
+     * Define allowed columns for sorting to prevent invalid queries.
+     */
+    const allowedOrderFields = ['id', 'quantity', 'item_id', 'location_id'];
+    const safeOrderBy = allowedOrderFields.includes(orderBy)
+      ? orderBy
+      : 'id';
+
+    let query = this.supabase
+      .from('inventory')
+      .select(
+        `
+        id,
+        quantity,
+        item_id,
+        location_id,
+        items ( id, name ),
+        locations ( id, name )
+      `,
+        { count: 'exact' },
+      );
+
+    /**
+     * Apply case-insensitive search on related item and location names.
+     */
+    if (q) {
+      query = query.or(
+        `items.name.ilike.%${q}%,locations.name.ilike.%${q}%`,
+      );
+    }
+
+    /**
+     * Apply sorting using validated column names.
+     */
+    query = query.order(safeOrderBy, {
+      ascending: orderDir !== 'desc',
+    });
+
+    /**
+     * Apply pagination using limit and offset.
+     */
+    query = query.range(offset, offset + limit - 1);
+
+    const { data, error, count } = await query;
+
+    if (error) throw new Error(error.message);
+
+    return {
+      count: count ?? 0,
+      data: data ?? [],
+    };
+  }
 }
