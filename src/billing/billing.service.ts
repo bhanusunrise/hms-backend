@@ -163,13 +163,21 @@ export class BillingService {
         { count: 'exact' },
       );
 
-    // Apply search filtering if provided
-    if (q) {
-      const numeric = Number(q);
-  query = query.or(
-    `customer_name.ilike.%${q}%,id.eq.${numeric || 0},sale_items.quantity.eq.${numeric || 0},sale_items.subtotal.eq.${numeric || 0}`
-  
-  );
+    /**
+ * Apply search filtering across supported sales fields.
+ * Only top-level columns are used to ensure compatibility with PostgREST.
+ */
+if (q) {
+  const numeric = Number(q);
+  const isNumber = !isNaN(numeric);
+
+  let filters = `customer_name.ilike.%${q}%`;
+
+  if (isNumber) {
+    filters += `,id.eq.${numeric},total_amount.eq.${numeric},discount.eq.${numeric},final_amount.eq.${numeric}`;
+  }
+
+  query = query.or(filters);
 }
 
     // Apply sorting
