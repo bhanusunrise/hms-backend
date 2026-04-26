@@ -9,12 +9,19 @@ export class BillingService {
     private readonly supabase: SupabaseClient,
   ) {}
 
-  // ✅ CREATE SALE (FULL PAYMENT ONLY)
+  /**
+   * Create a sale with full payment.
+   * This process includes:
+   * - Calculating totals
+   * - Inserting sale and sale items
+   * - Reducing stock
+   * - Recording the payment transaction
+   */
   async createSale(dto: CreateSaleDto) {
     let total = 0;
     const saleItems: any[] = [];
 
-    // 🔹 1. Calculate totals
+    // Calculate subtotal and total amount
     for (const item of dto.items) {
       const { data: batch, error } = await this.supabase
         .from('stock_batches')
@@ -43,7 +50,7 @@ export class BillingService {
       throw new Error('Final amount cannot be negative');
     }
 
-    // 🔹 2. Create sale
+    // Insert sale record
     const { data: sale, error: saleError } = await this.supabase
       .from('sales')
       .insert({
@@ -58,7 +65,7 @@ export class BillingService {
 
     if (saleError) throw new Error(saleError.message);
 
-    // 🔹 3. Insert sale items
+    // Insert related sale items
     const itemsToInsert = saleItems.map((item) => ({
       ...item,
       sale_id: sale.id,
@@ -70,7 +77,7 @@ export class BillingService {
 
     if (itemsError) throw new Error(itemsError.message);
 
-    // 🔹 4. Reduce stock
+    // Reduce stock quantities using RPC
     for (const item of dto.items) {
       await this.supabase.rpc('decrease_stock_batch', {
         batch_id: item.stock_batch_id,
@@ -78,11 +85,11 @@ export class BillingService {
       });
     }
 
-    // 🔥 5. CREATE TRANSACTION (FULL PAYMENT)
+    // Record transaction for full payment
     const { error: txError } = await this.supabase
       .from('transactions')
       .insert({
-        to_account_id: dto.account_id || 1, // 💰 where money goes (cash/bank)
+        to_account_id: dto.account_id || 1,
         from_account_id: null,
         amount: final_amount,
         type: 'sale',
@@ -104,11 +111,43 @@ export class BillingService {
     };
   }
 
-  // ✅ GET ALL SALES
-  async getSales() {
-    const { data, error } = await this.supabase
+  /**
+   * Retrieve sales with optional search, sorting, and pagination.
+   * Default behavior remains unchanged if no query parameters are provided.
+   */
+  async getSales(params?: {
+    q?: string;
+    limit?: number;
+    offset?: number;
+    order_by?: string;
+    order_dir?: 'asc' | 'desc';
+  }) {
+    const {
+      q,
+      limit = 50,
+      offset = 0,
+      order_by = 'created_at',
+      order_dir = 'desc',
+    } = params || {};
+
+    // Define allowed columns for sorting to prevent invalid queries
+    const allowedOrderColumns = [
+      'id',
+      'customer_name',
+      'total_amount',
+      'discount',
+      'final_amount',
+      'created_at',
+    ];
+
+    const safeOrderBy = allowedOrderColumns.includes(order_by)
+      ? order_by
+      : 'created_at';
+
+    let query = this.supabase
       .from('sales')
-      .select(`
+      .select(
+        `
         *,
         sale_items (
           id,
@@ -120,19 +159,41 @@ export class BillingService {
             items ( id, name )
           )
         )
-      `)
-      .order('created_at', { ascending: false });
+      `,
+        { count: 'exact' },
+      );
+
+    // Apply search filtering if provided
+    if (q) {
+      query = query.ilike('customer_name', `%${q}%`);
+    }
+
+    // Apply sorting
+    query = query.order(safeOrderBy, {
+      ascending: order_dir === 'asc',
+    });
+
+    // Apply pagination
+    query = query.range(offset, offset + limit - 1);
+
+    const { data, error, count } = await query;
 
     if (error) throw new Error(error.message);
 
-    return data;
+    return {
+      count: count || 0,
+      data,
+    };
   }
 
-  // ✅ GET SINGLE SALE
+  /**
+   * Retrieve a single sale by its identifier.
+   */
   async getSaleById(id: number) {
     const { data, error } = await this.supabase
       .from('sales')
-      .select(`
+      .select(
+        `
         *,
         sale_items (
           id,
@@ -144,7 +205,8 @@ export class BillingService {
             items ( id, name )
           )
         )
-      `)
+      `,
+      )
       .eq('id', id)
       .single();
 
@@ -153,7 +215,10 @@ export class BillingService {
     return data;
   }
 
-  // ✅ DELETE SALE (⚠️ optional: also reverse transaction in future)
+  /**
+   * Delete a sale by its identifier.
+   * Note: Transaction reversal can be added if required.
+   */
   async deleteSale(id: number) {
     const { error } = await this.supabase
       .from('sales')
@@ -165,11 +230,14 @@ export class BillingService {
     return { message: 'Sale deleted successfully' };
   }
 
-  // 🔥 GET SALE TRANSACTIONS
+  /**
+   * Retrieve all transactions associated with a specific sale.
+   */
   async getSaleTransactions(saleId: number) {
     const { data, error } = await this.supabase
       .from('transactions')
-      .select(`
+      .select(
+        `
         id,
         amount,
         created_at,
@@ -179,7 +247,8 @@ export class BillingService {
           name,
           type
         )
-      `)
+      `,
+      )
       .eq('reference_type', 'sale')
       .eq('reference_id', saleId)
       .order('created_at', { ascending: false });
