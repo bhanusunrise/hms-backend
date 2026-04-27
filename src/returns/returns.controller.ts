@@ -20,41 +20,41 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 export class ReturnsController {
   constructor(private readonly service: ReturnsService) {}
 
-  // 🔹 CREATE RETURN (any user → pending if not admin)
+  // Create a new return. Non-admin users create pending returns, while admins create approved returns.
   @Post()
   create(@Body() dto: CreateReturnDto, @Req() req: any) {
     return this.service.createReturn(dto, req.user);
   }
 
-  // 🔹 GET ALL RETURNS (admin only)
+  // Retrieve all returns with optional search, sorting, and pagination. Accessible by admin users only.
   @Roles('admin')
   @Get()
   findAll() {
     return this.service.getAllReturns();
   }
 
-  // 🔹 GET RETURN ITEMS (admin only)
+  // Retrieve all items associated with a specific return. Accessible by admin users only.
   @Roles('admin')
   @Get(':id/items')
   findItems(@Param('id') id: number) {
     return this.service.getReturnItems(Number(id));
   }
 
-  // 🔥 GET RETURN TRANSACTIONS (NEW)
+  // Retrieve all transactions associated with a specific return. Accessible by admin users only.
   @Roles('admin')
   @Get(':id/transactions')
   getTransactions(@Param('id') id: number) {
     return this.service.getReturnTransactions(Number(id));
   }
 
-  // 🔥 APPROVE RETURN (admin only)
+  // Approve a pending return and apply stock updates. Accessible by admin users only.
   @Roles('admin')
   @Patch(':id/approve')
   approve(@Param('id') id: number) {
     return this.service.approveReturn(Number(id));
   }
 
-  // 🔥 DELETE RETURN (admin only)
+  // Delete a return and its associated items. Accessible by admin users only.
   @Roles('admin')
   @Delete(':id')
   remove(@Param('id') id: number) {

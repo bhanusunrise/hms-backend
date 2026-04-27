@@ -210,15 +210,72 @@ export class ReturnsService {
     return { message: 'Return deleted successfully' };
   }
 
-  async getAllReturns() {
-    const { data, error } = await this.supabase
-      .from('returns')
-      .select(`*, users(name)`)
-      .order('created_at', { ascending: false });
+ // Retrieve all returns with support for search, sorting, and pagination.
+// This method uses a database view to simplify querying and ensure consistency.
+async getAllReturns(query?: {
+  q?: string;
+  limit?: number;
+  offset?: number;
+  order_by?: string;
+  order_dir?: 'asc' | 'desc';
+}) {
+  const {
+    q,
+    limit = 50,
+    offset = 0,
+    order_by = 'created_at',
+    order_dir = 'desc',
+  } = query || {};
 
-    if (error) throw new Error(error.message);
-    return data;
+  // Define allowed columns for safe sorting
+  const allowedColumns = [
+    'id',
+    'created_at',
+    'total_amount',
+    'status',
+    'user_name',
+  ];
+
+  const sortColumn = allowedColumns.includes(order_by)
+    ? order_by
+    : 'created_at';
+
+  const sortDirection = order_dir === 'asc';
+
+  let request = this.supabase
+    .from('returns_view')
+    .select('*', { count: 'exact' });
+
+  // Apply search filtering if query is provided
+  if (q && q.trim() !== '') {
+    const search = q.trim();
+    const numeric = Number(search);
+    const isNumber = !isNaN(numeric);
+
+    let filters = `status.ilike.%${search}%,reason.ilike.%${search}%,user_name.ilike.%${search}%`;
+
+    if (isNumber) {
+      filters += `,id.eq.${numeric},total_amount.eq.${numeric}`;
+    }
+
+    request = request.or(filters);
   }
+
+  // Apply sorting
+  request = request.order(sortColumn, { ascending: sortDirection });
+
+  // Apply pagination
+  request = request.range(offset, offset + limit - 1);
+
+  const { data, error, count } = await request;
+
+  if (error) throw new Error(error.message);
+
+  return {
+    count: count || 0,
+    data: data || [],
+  };
+}
 
   async getReturnItems(return_id: number) {
     const { data, error } = await this.supabase
