@@ -14,6 +14,7 @@ import { CreateReturnDto } from './dto/create-return.dto/create-return.dto';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
+import { Query } from '@nestjs/common';
 
 @UseGuards(JwtGuard, RolesGuard)
 @Controller('returns')
@@ -26,12 +27,24 @@ export class ReturnsController {
     return this.service.createReturn(dto, req.user);
   }
 
-  // Retrieve all returns with optional search, sorting, and pagination. Accessible by admin users only.
-  @Roles('admin')
-  @Get()
-  findAll() {
-    return this.service.getAllReturns();
-  }
+ // Retrieve all returns with optional search, sorting, and pagination
+@Roles('admin')
+@Get()
+findAll(
+  @Query('q') q?: string,
+  @Query('limit') limit?: string,
+  @Query('offset') offset?: string,
+  @Query('order_by') order_by?: string,
+  @Query('order_dir') order_dir?: 'asc' | 'desc',
+) {
+  return this.service.getAllReturns({
+    q,
+    limit: limit ? Number(limit) : undefined,
+    offset: offset ? Number(offset) : undefined,
+    order_by,
+    order_dir,
+  });
+}
 
   // Retrieve all items associated with a specific return. Accessible by admin users only.
   @Roles('admin')
