@@ -312,22 +312,28 @@ async getUsers(params?: {
    * Apply search using case-insensitive matching across relevant fields.
    */
   if (q && q.trim() !== '') {
-    const search = q.trim();
-    query = query.or(
-      `name.ilike.%${search}%,email.ilike.%${search}%`
-    );
-  }
+  const search = `%${q.trim()}%`;
+
+  query = query.or(
+    `name.ilike.${search},email.ilike.${search}`
+  );
+}
 
   /**
    * Validate sortable columns to prevent invalid queries.
    */
-  const allowedSortColumns = ['id', 'name', 'email', 'created_at'];
+  /**
+ * Apply safe sorting with fallback column.
+ */
+const allowedSortColumns = ['id', 'name', 'email', 'created_at'];
 
-  if (orderBy && allowedSortColumns.includes(orderBy)) {
-    query = query.order(orderBy, {
-      ascending: orderDir === 'asc',
-    });
-  }
+const safeOrderBy = allowedSortColumns.includes(orderBy || '')
+  ? orderBy!
+  : 'created_at';
+
+query = query.order(safeOrderBy, {
+  ascending: orderDir === 'asc',
+});
 
   /**
    * Apply pagination only when values are provided.

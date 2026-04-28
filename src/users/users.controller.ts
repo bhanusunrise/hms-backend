@@ -11,6 +11,7 @@ import {
   Res,
   UseGuards,
   Req,
+  Query,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
@@ -125,10 +126,23 @@ async verifyLoginOtp(
   }
 
   @Roles('admin')
-  @Get()
-  findAll() {
-    return this.usersService.getUsers();
-  }
+  @Roles('admin')
+@Get()
+findAll(
+  @Query('q') q?: string,
+  @Query('limit') limit?: string,
+  @Query('offset') offset?: string,
+  @Query('order_by') orderBy?: string,
+  @Query('order_dir') orderDir?: 'asc' | 'desc',
+) {
+  return this.usersService.getUsers({
+    q,
+    limit: limit !== undefined ? Number(limit) : undefined,
+    offset: offset !== undefined ? Number(offset) : undefined,
+    orderBy,
+    orderDir,
+  });
+}
 
 
   @Get(':id')
