@@ -52,7 +52,7 @@ export class UnitsService {
      */
     if (q) {
       request = request.or(
-        `name.ilike.%${q}%,abbravation.ilike.%${q}%`
+        `id.ilike.%${q}%,name.ilike.%${q}%,abbravation.ilike.%${q}%,description.ilike.%${q}%`
       );
     }
 
