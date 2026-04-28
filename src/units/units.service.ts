@@ -6,7 +6,9 @@ export class UnitsService {
     @Inject('SUPABASE_CLIENT') private supabase: any,
   ) {}
 
-  // 🔹 CREATE UNIT
+  /**
+   * Creates a new unit record.
+   */
   async createUnit(dto: any) {
     const { data, error } = await this.supabase
       .from('units')
@@ -18,7 +20,10 @@ export class UnitsService {
     return data;
   }
 
-  // 🔹 FETCH UNITS (with search + pagination + sorting)
+  /**
+   * Retrieves units with optional search, sorting, and pagination.
+   * Ensures safe sorting and preserves default behavior.
+   */
   async fetchUnits(query: any) {
     const {
       q,
@@ -28,36 +33,60 @@ export class UnitsService {
       order_dir = 'desc',
     } = query;
 
+    /**
+     * Defines allowed columns for sorting to prevent invalid queries.
+     */
+    const allowedSortColumns = ['id', 'name', 'abbravation', 'created_at'];
+    const safeOrderBy = allowedSortColumns.includes(order_by)
+      ? order_by
+      : 'id';
+
+    const safeOrderDir = order_dir === 'asc' ? 'asc' : 'desc';
+
     let request = this.supabase
       .from('units')
       .select('*', { count: 'exact' });
 
-    // 🔍 Search
+    /**
+     * Applies case-insensitive search across relevant fields.
+     */
     if (q) {
       request = request.or(
         `name.ilike.%${q}%,abbravation.ilike.%${q}%`
       );
     }
 
-    // 📊 Sorting
-    request = request.order(order_by, {
-      ascending: order_dir === 'asc',
+    /**
+     * Applies sorting using validated column and direction.
+     */
+    request = request.order(safeOrderBy, {
+      ascending: safeOrderDir === 'asc',
     });
 
-    // 📦 Pagination
-    request = request.range(offset, offset + limit - 1);
+    /**
+     * Applies pagination using limit and offset.
+     */
+    const parsedLimit = Number(limit) || 10;
+    const parsedOffset = Number(offset) || 0;
+
+    request = request.range(
+      parsedOffset,
+      parsedOffset + parsedLimit - 1
+    );
 
     const { data, error, count } = await request;
 
     if (error) throw new Error(error.message);
 
     return {
-      count,
-      data,
+      count: count ?? 0,
+      data: data ?? [],
     };
   }
 
-  // 🔹 GET SINGLE UNIT
+  /**
+   * Retrieves a single unit by its identifier.
+   */
   async getUnitById(id: number) {
     const { data, error } = await this.supabase
       .from('units')
@@ -70,7 +99,9 @@ export class UnitsService {
     return data;
   }
 
-  // 🔹 UPDATE UNIT
+  /**
+   * Updates a unit by its identifier.
+   */
   async updateUnit(id: number, dto: any) {
     const { data, error } = await this.supabase
       .from('units')
@@ -83,7 +114,9 @@ export class UnitsService {
     return data;
   }
 
-  // 🔹 DELETE UNIT (single or multiple)
+  /**
+   * Deletes one or multiple units.
+   */
   async deleteUnit(body: any) {
     const { id, ids } = body;
 
