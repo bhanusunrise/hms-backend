@@ -11,7 +11,7 @@ export class ReturnsService {
 
   // 🔹 CREATE RETURN
   async createReturn(dto: CreateReturnDto, user: any) {
-    const { items, account_id, ...returnData } = dto;
+    const { items, account_id, customer_name, ...returnData } = dto;
 
     const status = user.role === 'admin' ? 'approved' : 'pending';
 

@@ -7,7 +7,7 @@ export class CreateReturnDto {
   user_id?: number;
   reason?: string;
 
-  account_id?: number; // ADD THIS
+  account_id?: number; 
 
   items: CreateReturnItemDto[];
 }
