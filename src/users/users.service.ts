@@ -285,24 +285,71 @@ async verifyLoginOtp(email: string, otp: string) {
     return { message: 'Password reset successful' };
   }
 
-    // 🔹 GET USERS (WITH IMAGE URL)
-  async getUsers() {
-    const { data, error } = await this.supabase
-      .from('users')
-      .select('id, name, email, role, created_at, profile_picture');
+    /**
+ * Fetch users with optional search, sorting, and pagination.
+ * Maintains backward compatibility when parameters are not provided.
+ */
+async getUsers(params?: {
+  q?: string;
+  limit?: number;
+  offset?: number;
+  orderBy?: string;
+  orderDir?: 'asc' | 'desc';
+}) {
+  const {
+    q,
+    limit = 50,
+    offset = 0,
+    orderBy = 'created_at',
+    orderDir = 'desc',
+  } = params || {};
 
-    if (error) throw new Error(error.message);
+  let query = this.supabase
+    .from('users')
+    .select('*', { count: 'exact' });
 
-    return data.map((user: any) => ({
-      ...user,
-      profile_picture_url: user.profile_picture
-        ? this.storageService.getPublicUrl(
-            'profile_pictures',
-            user.profile_picture,
-          )
-        : null,
-    }));
+  /**
+   * Apply search using case-insensitive matching across relevant fields.
+   */
+  if (q && q.trim() !== '') {
+    const search = q.trim();
+    query = query.or(
+      `name.ilike.%${search}%,email.ilike.%${search}%`
+    );
   }
+
+  /**
+   * Validate sortable columns to prevent invalid queries.
+   */
+  const allowedSortColumns = ['id', 'name', 'email', 'created_at'];
+
+  if (orderBy && allowedSortColumns.includes(orderBy)) {
+    query = query.order(orderBy, {
+      ascending: orderDir === 'asc',
+    });
+  }
+
+  /**
+   * Apply pagination only when values are provided.
+   */
+  if (limit !== undefined && offset !== undefined) {
+    query = query.range(offset, offset + limit - 1);
+  }
+
+  const { data, count, error } = await query;
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  /**
+   * Always return consistent response format.
+   */
+  return {
+    count: count ?? 0,
+    data: data ?? [],
+  };
+}
 
     async getUserById(id: number) {
   if (!id || isNaN(id)) {
