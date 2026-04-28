@@ -62,123 +62,110 @@ export class TransactionsService {
     return data;
   }
 
+
+/**
+ * Fetch transactions with support for:
+ * - Search across transaction fields and account names
+ * - Filtering by type
+ * - Sorting with column validation
+ * - Pagination
+ *
+ * Uses database view to enable relational search safely.
+ */
+async fetchTransactions(params: {
+  q?: string;
+  type?: string;
+  limit?: number;
+  offset?: number;
+  order_by?: string;
+  order_dir?: 'asc' | 'desc';
+}) {
+  const {
+    q,
+    type,
+    limit = 10,
+    offset = 0,
+    order_by = 'created_at',
+    order_dir = 'desc',
+  } = params;
+
   /**
-   * Fetch transactions with support for:
-   * - Search across multiple fields
-   * - Filtering by type
-   * - Sorting with column validation
-   * - Pagination using limit and offset
-   *
-   * This method preserves existing behavior if parameters are not provided.
+   * Define allowed columns for sorting.
    */
-  async fetchTransactions(params: {
-    q?: string;
-    type?: string;
-    limit?: number;
-    offset?: number;
-    order_by?: string;
-    order_dir?: 'asc' | 'desc';
-  }) {
-    const {
-      q,
-      type,
-      limit = 10,
-      offset = 0,
-      order_by = 'created_at',
-      order_dir = 'desc',
-    } = params;
+  const validColumns = [
+    'id',
+    'type',
+    'amount',
+    'description',
+    'created_at',
+  ];
 
-    /**
-     * Define allowed columns for sorting to prevent invalid queries.
-     */
-    const validColumns = [
-      'id',
-      'type',
-      'amount',
-      'description',
-      'created_at',
-    ];
+  const orderColumn = validColumns.includes(order_by)
+    ? order_by
+    : 'created_at';
 
-    const orderColumn = validColumns.includes(order_by)
-      ? order_by
-      : 'created_at';
+  const orderDirection = order_dir === 'asc' ? 'asc' : 'desc';
 
-    const orderDirection = order_dir === 'asc' ? 'asc' : 'desc';
+  /**
+   * Query from the view for search capability.
+   */
+  let request = this.supabase
+    .from('transactions_view')
+    .select('*', { count: 'exact' });
 
-    /**
-     * Base query with relational account data.
-     * Count is included for pagination support.
-     */
-    let request = this.supabase
-      .from('transactions')
-      .select(
-        `
-        id,
-        from_account_id,
-        to_account_id,
-        amount,
-        type,
-        description,
-        created_at,
-        from_account:accounts!fk_from_account (
-          id,
-          name
-        ),
-        to_account:accounts!fk_to_account (
-          id,
-          name
-        )
-      `,
-        { count: 'exact' },
-      );
-
-    /**
-     * Filter by transaction type if provided.
-     */
-    if (type) {
-      request = request.eq('type', type);
-    }
-
-    /**
-     * Apply search across multiple fields using case-insensitive matching.
-     * Includes:
-     * - Transaction type
-     * - Description
-     * - Account names (from and to)
-     * - ID (cast to text for safe comparison)
-     */
-    if (q) {
-      request = request.or(`
-        type.ilike.%${q}%,
-        description.ilike.%${q}%,
-        from_account.name.ilike.%${q}%,
-        to_account.name.ilike.%${q}%,
-        id::text.ilike.%${q}%
-      `);
-    }
-
-    /**
-     * Apply sorting using validated column and direction.
-     */
-    request = request.order(orderColumn, {
-      ascending: orderDirection === 'asc',
-    });
-
-    /**
-     * Apply pagination using limit and offset.
-     */
-    request = request.range(offset, offset + limit - 1);
-
-    const { data, error, count } = await request;
-
-    if (error) throw new Error(error.message);
-
-    /**
-     * Return consistent response format.
-     */
-    return {
-      count: count || 0,
-      data: data || [],
-    };
+  /**
+   * Filter by type.
+   */
+  if (type) {
+    request = request.eq('type', type);
   }
+
+  /**
+   * Apply search across multiple fields.
+   */
+  if (q) {
+    request = request.or(`
+      type.ilike.%${q}%,
+      description.ilike.%${q}%,
+      from_account_name.ilike.%${q}%,
+      to_account_name.ilike.%${q}%,
+      id.eq.${!isNaN(Number(q)) ? Number(q) : -1}
+    `);
+  }
+
+  /**
+   * Apply sorting.
+   */
+  request = request.order(orderColumn, {
+    ascending: orderDirection === 'asc',
+  });
+
+  /**
+   * Apply pagination.
+   */
+  request = request.range(offset, offset + limit - 1);
+
+  const { data, error, count } = await request;
+
+  if (error) throw new Error(error.message);
+
+  /**
+   * Map view fields back to frontend structure.
+   * This preserves your existing response format.
+   */
+  const formatted = (data || []).map((t: any) => ({
+    ...t,
+    from_account: t.from_account_id
+      ? { id: t.from_account_id, name: t.from_account_name }
+      : null,
+    to_account: t.to_account_id
+      ? { id: t.to_account_id, name: t.to_account_name }
+      : null,
+  }));
+
+  return {
+    count: count || 0,
+    data: formatted,
+  };
+}
 }
