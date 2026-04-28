@@ -51,10 +51,20 @@ export class UnitsService {
      * Applies case-insensitive search across relevant fields.
      */
     if (q) {
-      request = request.or(
-        `id.ilike.%${q}%,name.ilike.%${q}%,abbravation.ilike.%${q}%,description.ilike.%${q}%`
-      );
-    }
+  const isNumber = !isNaN(Number(q));
+
+  if (isNumber) {
+    // Exact match for numeric id
+    request = request.or(
+      `id.eq.${Number(q)},name.ilike.%${q}%,abbravation.ilike.%${q}%,description.ilike.%${q}%`
+    );
+  } else {
+    // Text search only
+    request = request.or(
+      `name.ilike.%${q}%,abbravation.ilike.%${q}%,description.ilike.%${q}%`
+    );
+  }
+}
 
     /**
      * Applies sorting using validated column and direction.
