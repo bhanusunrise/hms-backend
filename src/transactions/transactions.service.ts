@@ -124,15 +124,23 @@ async fetchTransactions(params: {
    * Apply search across multiple fields.
    */
   if (q) {
-    request = request.or(`
-      type.ilike.%${q}%,
-      description.ilike.%${q}%,
-      from_account_name.ilike.%${q}%,
-      to_account_name.ilike.%${q}%,
-      id.eq.${!isNaN(Number(q)) ? Number(q) : -1}
-    `);
+  const search = q.trim();
+
+  const isNumber = !isNaN(Number(search));
+
+  const conditions = [
+    `type.ilike.%${search}%`,
+    `description.ilike.%${search}%`,
+    `from_account_name.ilike.%${search}%`,
+    `to_account_name.ilike.%${search}%`,
+  ];
+
+  if (isNumber) {
+    conditions.push(`id.eq.${Number(search)}`);
   }
 
+  request = request.or(conditions.join(","));
+}
   /**
    * Apply sorting.
    */
