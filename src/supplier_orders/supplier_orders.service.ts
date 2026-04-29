@@ -303,8 +303,9 @@ async fetchSupplierOrders(params?: {
  * This process includes:
  * - Fetching order total
  * - Calculating already paid amount from transactions
- * - Validating payment does not exceed total
- * - Inserting a new transaction record
+ * - Validating payment
+ * - Inserting transaction
+ * - Updating order status
  */
 async paySupplierOrder(
   orderId: number,
@@ -312,7 +313,7 @@ async paySupplierOrder(
   amount: number,
 ) {
   /**
-   * Retrieve supplier order total amount.
+   * Get order total.
    */
   const { data: order, error: orderError } = await this.supabase
     .from('supplier_orders')
@@ -323,7 +324,7 @@ async paySupplierOrder(
   if (orderError) throw new Error(orderError.message);
 
   /**
-   * Calculate total paid amount from transactions.
+   * Get all payments.
    */
   const { data: payments, error: paymentsError } = await this.supabase
     .from('transactions')
@@ -340,17 +341,17 @@ async paySupplierOrder(
       0,
     ) || 0;
 
-  /**
-   * Validate payment does not exceed total amount.
-   */
   const newTotalPaid = alreadyPaid + amount;
 
-  if (newTotalPaid > order.total_amount) {
+  /**
+   * Validate.
+   */
+  if (newTotalPaid > Number(order.total_amount)) {
     throw new Error('Payment exceeds total amount');
   }
 
   /**
-   * Insert transaction record.
+   * Insert transaction.
    */
   const { error: txError } = await this.supabase
     .from('transactions')
@@ -367,23 +368,32 @@ async paySupplierOrder(
   if (txError) throw new Error(txError.message);
 
   /**
-   * Compute remaining with float-safe comparison.
+   * Determine status.
    */
-  const remaining = order.total_amount - newTotalPaid;
+  const isPaid = newTotalPaid >= Number(order.total_amount);
 
-  const EPSILON = 0.0001;
+  const newStatus = isPaid ? 'paid' : 'pending';
 
-  const isPaid = Math.abs(remaining) < EPSILON;
+  /**
+   * 🔥 IMPORTANT: Update status in supplier_orders table
+   */
+  const { error: updateError } = await this.supabase
+    .from('supplier_orders')
+    .update({ status: newStatus })
+    .eq('id', orderId);
+
+  if (updateError) throw new Error(updateError.message);
+
+  const remaining = Number(order.total_amount) - newTotalPaid;
 
   return {
     success: true,
     paid: amount,
     total_paid: newTotalPaid,
-    remaining: isPaid ? 0 : remaining,
-    status: isPaid ? 'paid' : 'pending',
+    remaining,
+    status: newStatus,
   };
 }
-
  /**
  * Retrieve all payments related to a supplier order.
  * Payments are derived from transactions using reference fields.
