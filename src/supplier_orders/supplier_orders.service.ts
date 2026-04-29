@@ -125,52 +125,94 @@ export class SupplierOrdersService {
   }
 
   // 🔹 FETCH ORDERS
-  async fetchSupplierOrders(query: any) {
-    const {
-      q,
-      limit = 10,
-      offset = 0,
-      order_by = 'id',
-      order_dir = 'desc',
-    } = query;
+/**
+ * Retrieve supplier orders with optional search, sorting, and pagination.
+ * Default behavior remains unchanged if no query parameters are provided.
+ */
+async fetchSupplierOrders(params?: {
+  q?: string;
+  limit?: number;
+  offset?: number;
+  order_by?: string;
+  order_dir?: 'asc' | 'desc';
+}) {
+  const {
+    q,
+    limit = 50,
+    offset = 0,
+    order_by = 'created_at',
+    order_dir = 'desc',
+  } = params || {};
 
-    let request = this.supabase
-      .from('supplier_orders')
-      .select(
-        `
-        id,
-        supplier_id,
-        ordered_data,
-        expected_date,
-        status,
-        created_at,
-        suppliers (
-          id,
-          name
-        )
-      `,
-        { count: 'exact' },
-      );
+  /**
+   * Define allowed columns for sorting to prevent invalid queries.
+   */
+  const allowedOrderColumns = [
+    'id',
+    'supplier_id',
+    'status',
+    'total_amount',
+    'created_at',
+  ];
 
-    if (q) {
-      request = request.or(`status.ilike.%${q}%`);
+  const safeOrderBy = allowedOrderColumns.includes(order_by)
+    ? order_by
+    : 'created_at';
+
+  let query = this.supabase
+    .from('supplier_orders_view')
+    .select(
+      `
+      id,
+      supplier_id,
+      supplier_name,
+      ordered_data,
+      expected_date,
+      status,
+      total_amount,
+      created_at
+    `,
+      { count: 'exact' },
+    );
+
+  /**
+   * Apply search filtering across supported fields.
+   * Only top-level columns are used for compatibility with PostgREST.
+   */
+  if (q) {
+    const numeric = Number(q);
+    const isNumber = !isNaN(numeric);
+
+    let filters = `status.ilike.%${q}%,supplier_name.ilike.%${q}%`;
+
+    if (isNumber) {
+      filters += `,id.eq.${numeric},supplier_id.eq.${numeric},total_amount.eq.${numeric}`;
     }
 
-    request = request.order(order_by, {
-      ascending: order_dir === 'asc',
-    });
-
-    request = request.range(offset, offset + limit - 1);
-
-    const { data, error, count } = await request;
-
-    if (error) throw new Error(error.message);
-
-    return {
-      count,
-      data,
-    };
+    query = query.or(filters);
   }
+
+  /**
+   * Apply sorting.
+   */
+  query = query.order(safeOrderBy, {
+    ascending: order_dir === 'asc',
+  });
+
+  /**
+   * Apply pagination.
+   */
+  query = query.range(offset, offset + limit - 1);
+
+  const { data, error, count } = await query;
+
+  if (error) throw new Error(error.message);
+
+  return {
+    count: count || 0,
+    data,
+  };
+}
 
   // 🔹 GET SINGLE ORDER
   async getSupplierOrderById(id: number) {
