@@ -298,7 +298,7 @@ async fetchSupplierOrders(params?: {
     };
   }
 
- /**
+/**
  * Record a payment for a supplier order.
  * This process includes:
  * - Fetching order total
@@ -351,7 +351,6 @@ async paySupplierOrder(
 
   /**
    * Insert transaction record.
-   * Money flows from account to supplier (cash out).
    */
   const { error: txError } = await this.supabase
     .from('transactions')
@@ -368,16 +367,20 @@ async paySupplierOrder(
   if (txError) throw new Error(txError.message);
 
   /**
-   * Optionally determine payment status (not stored in DB).
+   * Compute remaining with float-safe comparison.
    */
   const remaining = order.total_amount - newTotalPaid;
+
+  const EPSILON = 0.0001;
+
+  const isPaid = Math.abs(remaining) < EPSILON;
 
   return {
     success: true,
     paid: amount,
     total_paid: newTotalPaid,
-    remaining,
-    status: remaining === 0 ? 'paid' : 'partial',
+    remaining: isPaid ? 0 : remaining,
+    status: isPaid ? 'paid' : 'pending',
   };
 }
 
