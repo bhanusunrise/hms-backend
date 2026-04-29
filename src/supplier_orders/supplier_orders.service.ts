@@ -186,7 +186,7 @@ async fetchSupplierOrders(params?: {
     let filters = `status.ilike.%${q}%,supplier_name.ilike.%${q}%`;
 
     if (isNumber) {
-      filters += `,id.eq.${numeric},supplier_id.eq.${numeric},total_amount.eq.${numeric}`;
+      filters += `,id.eq.${numeric},total_amount.eq.${numeric}`;
     }
 
     query = query.or(filters);
