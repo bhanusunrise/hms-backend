@@ -27,52 +27,85 @@ export class SupplierOrdersService {
     throw new Error('Either item_id or barcode must be provided');
   }
 
-  // 🔹 CREATE ORDER
-  async createSupplierOrder(dto: any) {
-    const { supplier_id, ordered_data, expected_date, items } = dto;
+ /**
+ * Create a new supplier order.
+ * This process includes:
+ * - Resolving item identifiers (item_id or barcode)
+ * - Calculating total amount
+ * - Inserting the order
+ * - Inserting related order items
+ */
+async createSupplierOrder(dto: any) {
+  const { supplier_id, ordered_data, expected_date, items } = dto;
 
-    // 🔸 Create order
-    const { data: order, error: orderError } = await this.supabase
-      .from('supplier_orders')
-      .insert({
-        supplier_id,
-        ordered_data,
-        expected_date,
-        status: 'pending',
-      })
-      .select()
-      .single();
+  /**
+   * Calculate total amount based on items.
+   */
+  let total_amount = 0;
 
-    if (orderError) throw new Error(orderError.message);
+  const orderItems: Array<{
+    supplier_order_id: number;
+    item_id: number;
+    unit_price: number;
+    quantity: number;
+  }> = [];
 
-    const orderItems: Array<{
-      supplier_order_id: number;
-      item_id: number;
-      unit_price: any;
-      quantity: any;
-    }> = [];
+  /**
+   * Prepare items and calculate total.
+   */
+  for (const item of items) {
+    const resolvedItemId = await this.resolveItemId(item);
 
-    // 🔥 Correct loop usage
-    for (const item of items) {
-      const resolvedItemId = await this.resolveItemId(item);
+    const unitPrice = Number(item.unit_price) || 0;
+    const quantity = Number(item.quantity) || 0;
 
-      orderItems.push({
-        supplier_order_id: order.id,
-        item_id: resolvedItemId,
-        unit_price: item.unit_price,
-        quantity: item.quantity,
-      });
-    }
+    const subtotal = unitPrice * quantity;
+    total_amount += subtotal;
 
-    // 🔸 Insert items
-    const { error: itemsError } = await this.supabase
-      .from('supplier_order_items')
-      .insert(orderItems);
-
-    if (itemsError) throw new Error(itemsError.message);
-
-    return order;
+    orderItems.push({
+      supplier_order_id: 0, // temporary placeholder
+      item_id: resolvedItemId,
+      unit_price: unitPrice,
+      quantity,
+    });
   }
+
+  /**
+   * Insert supplier order with calculated total amount.
+   */
+  const { data: order, error: orderError } = await this.supabase
+    .from('supplier_orders')
+    .insert({
+      supplier_id,
+      ordered_data,
+      expected_date,
+      total_amount, // 🔥 FIXED: now stored correctly
+      status: 'pending',
+    })
+    .select()
+    .single();
+
+  if (orderError) throw new Error(orderError.message);
+
+  /**
+   * Assign correct order ID to items.
+   */
+  const itemsToInsert = orderItems.map((item) => ({
+    ...item,
+    supplier_order_id: order.id,
+  }));
+
+  /**
+   * Insert order items.
+   */
+  const { error: itemsError } = await this.supabase
+    .from('supplier_order_items')
+    .insert(itemsToInsert);
+
+  if (itemsError) throw new Error(itemsError.message);
+
+  return order;
+}
 
   // 🔹 UPDATE ORDER
   async updateSupplierOrder(id: number, dto: any) {
