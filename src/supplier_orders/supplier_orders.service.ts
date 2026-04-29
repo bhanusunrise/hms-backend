@@ -381,26 +381,34 @@ async paySupplierOrder(
   };
 }
 
-  // 🔹 GET PAYMENTS
-  async getSupplierOrderPayments(orderId: number) {
-    const { data, error } = await this.supabase
-      .from('transactions')
-      .select(
-        `
+ /**
+ * Retrieve all payments related to a supplier order.
+ * Payments are derived from transactions using reference fields.
+ */
+async getSupplierOrderPayments(orderId: number) {
+  const { data, error } = await this.supabase
+    .from('transactions')
+    .select(
+      `
+      id,
+      amount,
+      created_at,
+      accounts:from_account_id (
         id,
-        amount,
-        created_at,
-        accounts (
-          id,
-          name
-        )
-      `,
+        name
       )
-      .eq('supplier_order_id', orderId)
-      .order('created_at', { ascending: false });
+    `,
+    )
+    .eq('reference_type', 'supplier_order')
+    .eq('reference_id', orderId)
+    .eq('type', 'supplier_purchase')
+    .order('created_at', { ascending: false });
 
-    if (error) throw new Error(error.message);
+  if (error) throw new Error(error.message);
 
-    return data;
+  /**
+   * Return data as-is to preserve existing frontend compatibility.
+   */
+  return data;
   }
 }
