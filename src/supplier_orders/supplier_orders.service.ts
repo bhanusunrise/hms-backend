@@ -298,55 +298,88 @@ async fetchSupplierOrders(params?: {
     };
   }
 
-  // 🔹 PAY ORDER
-  async paySupplierOrder(
-    orderId: number,
-    account_id: number,
-    amount: number,
-  ) {
-    // 🔸 get order
-    const { data: order, error: orderError } = await this.supabase
-      .from('supplier_orders')
-      .select('id, total_amount, paid_amount')
-      .eq('id', orderId)
-      .single();
+ /**
+ * Record a payment for a supplier order.
+ * This process includes:
+ * - Fetching order total
+ * - Calculating already paid amount from transactions
+ * - Validating payment does not exceed total
+ * - Inserting a new transaction record
+ */
+async paySupplierOrder(
+  orderId: number,
+  account_id: number,
+  amount: number,
+) {
+  /**
+   * Retrieve supplier order total amount.
+   */
+  const { data: order, error: orderError } = await this.supabase
+    .from('supplier_orders')
+    .select('id, total_amount')
+    .eq('id', orderId)
+    .single();
 
-    if (orderError) throw new Error(orderError.message);
+  if (orderError) throw new Error(orderError.message);
 
-    const newPaid = (order.paid_amount || 0) + amount;
+  /**
+   * Calculate total paid amount from transactions.
+   */
+  const { data: payments, error: paymentsError } = await this.supabase
+    .from('transactions')
+    .select('amount')
+    .eq('reference_type', 'supplier_order')
+    .eq('reference_id', orderId)
+    .eq('type', 'supplier_purchase');
 
-    if (newPaid > order.total_amount) {
-      throw new Error('Payment exceeds total amount');
-    }
+  if (paymentsError) throw new Error(paymentsError.message);
 
-    // 🔸 insert transaction
-    const { error: txError } = await this.supabase
-      .from('transactions')
-      .insert({
-        supplier_order_id: orderId,
-        account_id,
-        amount,
-        type: 'debit',
-      });
+  const alreadyPaid =
+    payments?.reduce(
+      (sum: number, p: any) => sum + Number(p.amount),
+      0,
+    ) || 0;
 
-    if (txError) throw new Error(txError.message);
+  /**
+   * Validate payment does not exceed total amount.
+   */
+  const newTotalPaid = alreadyPaid + amount;
 
-    // 🔸 update order
-    const status =
-      newPaid === order.total_amount ? 'paid' : 'partial';
-
-    const { error: updateError } = await this.supabase
-      .from('supplier_orders')
-      .update({
-        paid_amount: newPaid,
-        status,
-      })
-      .eq('id', orderId);
-
-    if (updateError) throw new Error(updateError.message);
-
-    return { success: true };
+  if (newTotalPaid > order.total_amount) {
+    throw new Error('Payment exceeds total amount');
   }
+
+  /**
+   * Insert transaction record.
+   * Money flows from account to supplier (cash out).
+   */
+  const { error: txError } = await this.supabase
+    .from('transactions')
+    .insert({
+      from_account_id: account_id,
+      to_account_id: null,
+      amount,
+      type: 'supplier_purchase',
+      reference_type: 'supplier_order',
+      reference_id: orderId,
+      description: `Payment for supplier order #${orderId}`,
+    });
+
+  if (txError) throw new Error(txError.message);
+
+  /**
+   * Optionally determine payment status (not stored in DB).
+   */
+  const remaining = order.total_amount - newTotalPaid;
+
+  return {
+    success: true,
+    paid: amount,
+    total_paid: newTotalPaid,
+    remaining,
+    status: remaining === 0 ? 'paid' : 'partial',
+  };
+}
 
   // 🔹 GET PAYMENTS
   async getSupplierOrderPayments(orderId: number) {
