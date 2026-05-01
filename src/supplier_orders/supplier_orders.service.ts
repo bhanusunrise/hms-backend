@@ -107,55 +107,83 @@ async createSupplierOrder(dto: any) {
   return order;
 }
 
-  // 🔹 UPDATE ORDER
-  async updateSupplierOrder(id: number, dto: any) {
-    const { items, ...rest } = dto;
+ /**
+ * Update an existing supplier order.
+ * This replaces order fields and optionally its items.
+ */
+async updateSupplierOrder(id: number, dto: any) {
+  const { items, ...rest } = dto;
 
-    // 🔸 Update order fields
-    const { error: orderError } = await this.supabase
-      .from('supplier_orders')
-      .update(rest)
-      .eq('id', id);
+  /**
+   * Recalculate total amount if items are provided.
+   */
+  let total_amount: number | undefined = undefined;
 
-    if (orderError) throw new Error(orderError.message);
+  if (items && items.length > 0) {
+    total_amount = items.reduce((sum: number, item: any) => {
+      const unitPrice = Number(item.unit_price) || 0;
+      const quantity = Number(item.quantity) || 0;
+      return sum + unitPrice * quantity;
+    }, 0);
+  }
 
-    // 🔸 Replace items if provided
-    if (items) {
-      // delete old
-      const { error: deleteError } = await this.supabase
-        .from('supplier_order_items')
-        .delete()
-        .eq('supplier_order_id', id);
+  /**
+   * Update order fields (including total if recalculated).
+   */
+  const { error: orderError } = await this.supabase
+    .from('supplier_orders')
+    .update({
+      ...rest,
+      ...(total_amount !== undefined && { total_amount }),
+    })
+    .eq('id', id);
 
-      if (deleteError) throw new Error(deleteError.message);
+  if (orderError) throw new Error(orderError.message);
 
-      const newItems: Array<{
-        supplier_order_id: number;
-        item_id: number;
-        unit_price: any;
-        quantity: any;
-      }> = [];
+  /**
+   * Replace items only if valid items array is provided.
+   */
+  if (items && items.length > 0) {
+    /**
+     * Delete existing items.
+     */
+    const { error: deleteError } = await this.supabase
+      .from('supplier_order_items')
+      .delete()
+      .eq('supplier_order_id', id);
 
-      for (const item of items) {
-        const resolvedItemId = await this.resolveItemId(item);
+    if (deleteError) throw new Error(deleteError.message);
 
-        newItems.push({
-          supplier_order_id: id,
-          item_id: resolvedItemId,
-          unit_price: item.unit_price,
-          quantity: item.quantity,
-        });
-      }
+    const newItems: Array<{
+      supplier_order_id: number;
+      item_id: number;
+      unit_price: number;
+      quantity: number;
+    }> = [];
 
-      const { error: insertError } = await this.supabase
-        .from('supplier_order_items')
-        .insert(newItems);
+    for (const item of items) {
+      const resolvedItemId = await this.resolveItemId(item);
 
-      if (insertError) throw new Error(insertError.message);
+      newItems.push({
+        supplier_order_id: id,
+        item_id: resolvedItemId,
+        unit_price: Number(item.unit_price),
+        quantity: Number(item.quantity),
+      });
     }
 
-    return { success: true };
+    /**
+     * Insert updated items.
+     */
+    const { error: insertError } = await this.supabase
+      .from('supplier_order_items')
+      .insert(newItems);
+
+    if (insertError) throw new Error(insertError.message);
   }
+
+  return { success: true };
+}
 
   // 🔹 FETCH ORDERS
 /**
