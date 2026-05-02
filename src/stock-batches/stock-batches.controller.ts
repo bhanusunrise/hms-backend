@@ -87,14 +87,25 @@ export class StockBatchesController {
   }
 
   // Existing
-  @Get()
-  getAvailable(
-    @Query('item_id') item_id?: string,
-    @Query('location_id') location_id?: string,
-  ) {
-    return this.service.getAvailableBatches(
-      item_id ? Number(item_id) : undefined,
-      location_id ? Number(location_id) : undefined,
-    );
-  }
+  // Fetch available stock batches with optional filters, search, sorting, and pagination
+@Get()
+getAvailable(
+  @Query('item_id') item_id?: string,
+  @Query('location_id') location_id?: string,
+  @Query('q') q?: string,
+  @Query('limit') limit?: string,
+  @Query('offset') offset?: string,
+  @Query('order_by') order_by?: string,
+  @Query('order_dir') order_dir?: 'asc' | 'desc',
+) {
+  return this.service.getAvailableBatches({
+    item_id: item_id ? Number(item_id) : undefined,
+    location_id: location_id ? Number(location_id) : undefined,
+    q,
+    limit: limit ? Number(limit) : undefined,
+    offset: offset ? Number(offset) : undefined,
+    orderBy: order_by,
+    orderDir: order_dir,
+  });
+}
 }

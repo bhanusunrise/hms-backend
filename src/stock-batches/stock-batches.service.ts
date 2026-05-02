@@ -66,22 +66,25 @@ export class StockBatchesService {
     return this.reduceStockFIFO(params);
   }
 
-  // 🔥 NEW: GET STOCK BY BARCODE
-  async getStockByBarcode(barcode: string, location_id?: number) {
-    // 1️⃣ Find item
-    const { data: item, error: itemError } = await this.supabase
-      .from('items')
-      .select('id')
-      .eq('barcode', barcode)
-      .single();
+// Fetch stock batches using barcode with optional location filter
+async getStockByBarcode(barcode: string, location_id?: number) {
+  // Find item by barcode
+  const { data: item, error: itemError } = await this.supabase
+    .from('items')
+    .select('id')
+    .eq('barcode', barcode)
+    .single();
 
-    if (itemError || !item) {
-      throw new Error('Item not found for this barcode');
-    }
-
-    // 2️⃣ Reuse existing logic
-    return this.getAvailableBatches(item.id, location_id);
+  if (itemError || !item) {
+    throw new Error('Item not found for this barcode');
   }
+
+  // Reuse batch fetching logic with correct parameter structure
+  return this.getAvailableBatches({
+    item_id: item.id,
+    location_id,
+  });
+}
 
   // ✅ GROUP BY SELLING PRICE
   async getGroupedBatchesByPrice(
@@ -192,21 +195,76 @@ export class StockBatchesService {
     };
   }
 
-  // Existing
-  async getAvailableBatches(item_id?: number, location_id?: number) {
-    let query = this.supabase
-      .from('stock_batches')
-      .select('*')
-      .gt('quantity_remaining', 0)
-      .order('created_at', { ascending: true });
+// Fetch available stock batches with optional search, sorting, and pagination
+// Fetch available stock batches with search, sorting, and pagination
+async getAvailableBatches(params: {
+  item_id?: number;
+  location_id?: number;
+  q?: string;
+  limit?: number;
+  offset?: number;
+  orderBy?: string;
+  orderDir?: 'asc' | 'desc';
+}) {
+  const {
+    item_id,
+    location_id,
+    q,
+    limit = 10,
+    offset = 0,
+    orderBy = 'created_at',
+    orderDir = 'asc',
+  } = params;
 
-    if (item_id) query = query.eq('item_id', item_id);
-    if (location_id) query = query.eq('location_id', location_id);
+  // Define allowed sortable columns to ensure safe queries
+  const allowedOrderColumns = [
+    'batch_id',
+    'item_name',
+    'location_name',
+    'quantity_remaining',
+    'purchase_price',
+    'selling_price',
+    'created_at',
+  ];
 
-    const { data, error } = await query;
+  const safeOrderBy = allowedOrderColumns.includes(orderBy)
+    ? orderBy
+    : 'created_at';
 
-    if (error) throw new Error(error.message);
+  const safeOrderDir = orderDir === 'desc' ? 'desc' : 'asc';
 
-    return data;
+  let query = this.supabase
+    .from('stock_batches_view')
+    .select('*', { count: 'exact' })
+    .gt('quantity_remaining', 0);
+
+  // Apply filtering
+  if (item_id) query = query.eq('item_id', item_id);
+  if (location_id) query = query.eq('location_id', location_id);
+
+  // Apply search across relevant fields
+  if (q) {
+    query = query.or(
+      `item_name.ilike.%${q}%,location_name.ilike.%${q}%`
+    );
   }
+
+  // Apply sorting
+  query = query.order(safeOrderBy, {
+    ascending: safeOrderDir === 'asc',
+  });
+
+  // Apply pagination
+  query = query.range(offset, offset + limit - 1);
+
+  const { data, count, error } = await query;
+
+  if (error) throw new Error(error.message);
+
+  // Return standardized response
+  return {
+    count: count || 0,
+    data: data || [],
+  };
+}
 }
