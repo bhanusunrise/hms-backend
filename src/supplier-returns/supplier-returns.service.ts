@@ -184,20 +184,98 @@ async approveSupplierReturn(id: number) {
     }
   }
 
-  async getAllSupplierReturns() {
-    const { data, error } = await this.supabase
-      .from('supplier_returns')
-      .select(`*, users(name)`)
-      .order('created_at', { ascending: false });
+  async fetchSupplierReturns(params?: {
+  q?: string;
+  limit?: number;
+  offset?: number;
+  order_by?: string;
+  order_dir?: 'asc' | 'desc';
+}) {
+  const {
+    q,
+    limit = 50,
+    offset = 0,
+    order_by = 'created_at',
+    order_dir = 'desc',
+  } = params || {};
 
-    if (error) {
-      throw new Error(error.message);
-      console.error('Error fetching supplier returns:', error);
-    
+  /**
+   * Define allowed columns for sorting to prevent invalid queries.
+   */
+  const allowedOrderColumns = [
+    'id',
+    'supplier_order_id',
+    'supplier_id',
+    'supplier_name',
+    'total_amount',
+    'created_at',
+  ];
+
+  const safeOrderBy = allowedOrderColumns.includes(order_by)
+    ? order_by
+    : 'created_at';
+
+  let query = this.supabase
+    .from('supplier_returns_view')
+    .select(
+      `
+      id,
+      supplier_order_id,
+      supplier_id,
+      supplier_name,
+      reason,
+      total_amount,
+      created_at
+      `,
+      { count: 'exact' },
+    );
+
+  /**
+   * Apply search filtering across supported fields.
+   * Only top-level columns are used for compatibility with PostgREST.
+   */
+  if (q) {
+    const numeric = Number(q);
+    const isNumber = !isNaN(numeric);
+
+    let filters = `
+      supplier_name.ilike.%${q}%,
+      reason.ilike.%${q}%
+    `;
+
+    if (isNumber) {
+      filters += `,id.eq.${numeric}`;
+      filters += `,supplier_order_id.eq.${numeric}`;
+      filters += `,supplier_id.eq.${numeric}`;
+      filters += `,total_amount.eq.${numeric}`;
     }
-    console.log('Fetched supplier returns:', data);
-    return data;
+
+    query = query.or(filters.replace(/\s+/g, ''));
   }
+
+  /**
+   * Apply sorting.
+   */
+  query = query.order(safeOrderBy, {
+    ascending: order_dir === 'asc',
+  });
+
+  /**
+   * Apply pagination.
+   */
+  query = query.range(offset, offset + limit - 1);
+
+  const { data, error, count } = await query;
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return {
+    count: count || 0,
+    data,
+  };
+}
 
   async getSupplierReturnItems(id: number) {
     const { data, error } = await this.supabase

@@ -8,6 +8,7 @@ import {
   Req,
   Delete,
   Patch,
+  Query,
 } from '@nestjs/common';
 import { SupplierReturnsService } from './supplier-returns.service';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto/create-supplier-return.dto';
@@ -40,13 +41,24 @@ refund(
     return this.service.createSupplierReturn(dto, req.user);
   }
 
-  // 🔹 GET ALL (admin only)
-  @Roles('admin')
-  @Get()
-  findAll() {
-    return this.service.getAllSupplierReturns();
-  }
-
+  // Get supplier returns with search, sorting, and pagination.
+@Roles('admin')
+@Get()
+fetchSupplierReturns(
+  @Query('q') q?: string,
+  @Query('limit') limit?: string,
+  @Query('offset') offset?: string,
+  @Query('order_by') order_by?: string,
+  @Query('order_dir') order_dir?: 'asc' | 'desc',
+) {
+  return this.service.fetchSupplierReturns({
+    q,
+    limit: limit ? Number(limit) : undefined,
+    offset: offset ? Number(offset) : undefined,
+    order_by,
+    order_dir,
+  });
+}
   // 🔹 GET ITEMS
   @Roles('admin')
   @Get(':id/items')
