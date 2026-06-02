@@ -209,6 +209,7 @@ async approveSupplierReturn(id: number) {
     'supplier_name',
     'total_amount',
     'created_at',
+    'status',
   ];
 
   const safeOrderBy = allowedOrderColumns.includes(order_by)
@@ -225,7 +226,8 @@ async approveSupplierReturn(id: number) {
       supplier_name,
       reason,
       total_amount,
-      created_at
+      created_at,
+      status
       `,
       { count: 'exact' },
     );

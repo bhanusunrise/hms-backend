@@ -50,6 +50,7 @@ fetchSupplierReturns(
   @Query('offset') offset?: string,
   @Query('order_by') order_by?: string,
   @Query('order_dir') order_dir?: 'asc' | 'desc',
+  @Query('status') status?: string
 ) {
   return this.service.fetchSupplierReturns({
     q,
