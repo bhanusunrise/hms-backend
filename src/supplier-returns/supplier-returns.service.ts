@@ -190,6 +190,7 @@ async approveSupplierReturn(id: number) {
   offset?: number;
   order_by?: string;
   order_dir?: 'asc' | 'desc';
+  status?: string;
 }) {
   const {
     q,
@@ -197,6 +198,7 @@ async approveSupplierReturn(id: number) {
     offset = 0,
     order_by = 'created_at',
     order_dir = 'desc',
+    status
   } = params || {};
 
   /**

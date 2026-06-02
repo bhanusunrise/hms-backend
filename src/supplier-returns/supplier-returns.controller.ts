@@ -58,6 +58,7 @@ fetchSupplierReturns(
     offset: offset ? Number(offset) : undefined,
     order_by,
     order_dir,
+    status
   });
 }
   // 🔹 GET ITEMS
