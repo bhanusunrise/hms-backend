@@ -36,6 +36,18 @@ export class ReportsService {
       );
     }
 
+    console.log(
+  "FINAL RESPONSE:",
+  JSON.stringify(
+    {
+      total_items: result.length,
+      data: result,
+    },
+    null,
+    2
+  )
+);
+
     return {
       total_items: result.length,
       data: result,
