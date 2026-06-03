@@ -28,6 +28,8 @@ export class ReportsService {
 
     let result = data || [];
 
+    console.log('Inventory data:', result);
+
     if (low_stock_only) {
       result = result.filter(
         (i: any) => i.quantity <= (i.min_stock || 0),
