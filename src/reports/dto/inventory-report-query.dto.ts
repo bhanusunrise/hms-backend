@@ -1,5 +1,5 @@
-import { ReportBaseQueryDto } from './report-base-query.dto';
 
-export class InventoryReportQueryDto extends ReportBaseQueryDto {
+
+export class InventoryReportQueryDto {
   low_stock_only?: boolean;
 }
