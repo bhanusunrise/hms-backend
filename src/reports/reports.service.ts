@@ -6,8 +6,6 @@ export class ReportsService {
     @Inject('SUPABASE_CLIENT') private supabase: any,
   ) {}
 
-
-
   // =============================
   // INVENTORY REPORT
   // =============================
@@ -28,31 +26,21 @@ export class ReportsService {
 
     let result = data || [];
 
-    console.log('Inventory data:', result);
+    // Query params arrive as strings:
+    // "true" | "false"
+    const isLowStockOnly =
+      low_stock_only === true ||
+      low_stock_only === 'true';
 
-    if (low_stock_only) {
+    if (isLowStockOnly) {
       result = result.filter(
         (i: any) => i.quantity <= (i.min_stock || 0),
       );
     }
-
-    console.log(
-  "FINAL RESPONSE:",
-  JSON.stringify(
-    {
-      total_items: result.length,
-      data: result,
-    },
-    null,
-    2
-  )
-);
 
     return {
       total_items: result.length,
       data: result,
     };
   }
-
- 
 }
