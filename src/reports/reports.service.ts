@@ -6,11 +6,6 @@ export class ReportsService {
     @Inject('SUPABASE_CLIENT') private supabase: any,
   ) {}
 
-  private applyDateFilter(query: any, from?: string, to?: string) {
-    if (from) query = query.gte('created_at', from);
-    if (to) query = query.lte('created_at', to);
-    return query;
-  }
 
 
   // =============================
