@@ -60,5 +60,19 @@ async verifyOtp(@Req() req: any, @Res() res: any) {
 
   return res.json({ accessToken });
 }
+
+
+@Post('mobile-logout')
+async mobileLogout(@Body() body: any) {
+  const token = body?.refreshToken;
+
+  if (token) {
+    await this.authService.logout(token);
+  }
+
+  return {
+    message: 'Logged out successfully',
+  };
+}
   
 }
