@@ -121,13 +121,23 @@ async getGroupedBatchesByPrice(
     }
 
     groupedMap[priceKey].batches.push(batch);
-    groupedMap[priceKey].total_quantity += Number(batch.quantity_remaining || 0);
+    groupedMap[priceKey].total_quantity += Number(
+      batch.quantity_remaining || 0,
+    );
   }
 
-  return Object.values(groupedMap).filter(
+  const groupedBatches = Object.values(groupedMap).filter(
     (group: any) => group.total_quantity > 0,
   );
+
+  console.log(
+    'Grouped batches by selling price:',
+    JSON.stringify(groupedBatches, null, 2),
+  );
+
+  return groupedBatches;
 }
+
 
   // ✅ REDUCE STOCK FIFO
   async reduceStockFIFO(params: {
