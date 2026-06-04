@@ -86,46 +86,48 @@ async getStockByBarcode(barcode: string, location_id?: number) {
   });
 }
 
-  // ✅ GROUP BY SELLING PRICE
-  async getGroupedBatchesByPrice(
-    item_id: number,
-    location_id?: number,
-  ) {
-    let query = this.supabase
-      .from('stock_batches')
-      .select('*')
-      .eq('item_id', item_id)
-      .gt('quantity_remaining', 0)
-      .order('created_at', { ascending: true });
+  // GROUP BY SELLING PRICE
+async getGroupedBatchesByPrice(
+  item_id: number,
+  location_id?: number,
+) {
+  let query = this.supabase
+    .from('stock_batches')
+    .select('*')
+    .eq('item_id', item_id)
+    .gt('quantity_remaining', 0)
+    .order('created_at', { ascending: true });
 
-    if (location_id) {
-      query = query.eq('location_id', location_id);
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw new Error(error.message);
-    if (!data) return [];
-
-    const groupedMap: Record<string, any> = {};
-
-    for (const batch of data) {
-      const priceKey = batch.selling_price;
-
-      if (!groupedMap[priceKey]) {
-        groupedMap[priceKey] = {
-          selling_price: priceKey,
-          total_quantity: 0,
-          batches: [],
-        };
-      }
-
-      groupedMap[priceKey].batches.push(batch);
-      groupedMap[priceKey].total_quantity += batch.quantity_remaining;
-    }
-
-    return Object.values(groupedMap);
+  if (location_id) {
+    query = query.eq('location_id', location_id);
   }
+
+  const { data, error } = await query;
+
+  if (error) throw new Error(error.message);
+  if (!data) return [];
+
+  const groupedMap: Record<string, any> = {};
+
+  for (const batch of data) {
+    const priceKey = String(batch.selling_price);
+
+    if (!groupedMap[priceKey]) {
+      groupedMap[priceKey] = {
+        selling_price: batch.selling_price,
+        total_quantity: 0,
+        batches: [],
+      };
+    }
+
+    groupedMap[priceKey].batches.push(batch);
+    groupedMap[priceKey].total_quantity += Number(batch.quantity_remaining || 0);
+  }
+
+  return Object.values(groupedMap).filter(
+    (group: any) => group.total_quantity > 0,
+  );
+}
 
   // ✅ REDUCE STOCK FIFO
   async reduceStockFIFO(params: {
