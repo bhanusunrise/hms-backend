@@ -108,4 +108,26 @@ getAvailable(
     orderDir: order_dir,
   });
 }
+
+
+@Get('batched-items')
+getBatchedItems(
+  @Query('q') q?: string,
+  @Query('item_id') item_id?: string,
+  @Query('location_id') location_id?: string,
+  @Query('limit') limit?: string,
+  @Query('offset') offset?: string,
+  @Query('order_by') order_by?: string,
+  @Query('order_dir') order_dir?: 'asc' | 'desc',
+) {
+  return this.service.getBatchedItems({
+    q,
+    item_id: item_id ? Number(item_id) : undefined,
+    location_id: location_id ? Number(location_id) : undefined,
+    limit: limit ? Number(limit) : undefined,
+    offset: offset ? Number(offset) : undefined,
+    orderBy: order_by,
+    orderDir: order_dir,
+  });
+}
 }

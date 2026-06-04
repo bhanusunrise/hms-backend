@@ -279,4 +279,98 @@ async getAvailableBatches(params: {
     data: data || [],
   };
 }
+
+async getBatchedItems(params: {
+  q?: string;
+  item_id?: number;
+  location_id?: number;
+  limit?: number;
+  offset?: number;
+  orderBy?: string;
+  orderDir?: 'asc' | 'desc';
+}) {
+  const {
+    q,
+    item_id,
+    location_id,
+    limit = 10,
+    offset = 0,
+    orderBy = 'item_id',
+    orderDir = 'asc',
+  } = params;
+
+  let query = this.supabase
+    .from('stock_batches_view')
+    .select('*')
+    .gt('quantity_remaining', 0);
+
+  if (item_id) {
+    query = query.eq('item_id', item_id);
+  }
+
+  if (location_id) {
+    query = query.eq('location_id', location_id);
+  }
+
+  if (q) {
+    query = query.or(
+      `item_name.ilike.%${q}%,location_name.ilike.%${q}%`,
+    );
+  }
+
+  const { data, error } = await query;
+
+  if (error) throw new Error(error.message);
+  if (!data) {
+    return {
+      count: 0,
+      data: [],
+    };
+  }
+
+  const groupedMap: Record<string, any> = {};
+
+  for (const batch of data) {
+    const key = String(batch.item_id);
+
+    if (!groupedMap[key]) {
+      groupedMap[key] = {
+        item_id: batch.item_id,
+        item_name: batch.item_name,
+        total_quantity: 0,
+        batch_count: 0,
+        batches: [],
+      };
+    }
+
+    groupedMap[key].total_quantity += Number(batch.quantity_remaining || 0);
+    groupedMap[key].batch_count += 1;
+    groupedMap[key].batches.push(batch);
+  }
+
+  let groupedItems = Object.values(groupedMap).filter(
+    (item: any) => item.total_quantity > 0,
+  );
+
+  const safeOrderDir = orderDir === 'desc' ? 'desc' : 'asc';
+
+  groupedItems = groupedItems.sort((a: any, b: any) => {
+    const aValue = a[orderBy] ?? '';
+    const bValue = b[orderBy] ?? '';
+
+    if (aValue < bValue) return safeOrderDir === 'asc' ? -1 : 1;
+    if (aValue > bValue) return safeOrderDir === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  const count = groupedItems.length;
+
+  const paginatedData = groupedItems.slice(offset, offset + limit);
+
+  return {
+    count,
+    data: paginatedData,
+  };
 }
+}
+
